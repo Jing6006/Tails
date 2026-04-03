@@ -1,0 +1,57 @@
+page {
+  background: #f5f7fa;
+  color: #303133;
+  font-size: 28rpx;
+}
+
+.container {
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  box-sizing: border-box;
+  box-shadow: 0 8rpx 24rpx rgba(15, 34, 67, 0.06);
+}
+
+.section-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #303133;
+}
+
+.muted {
+  color: #909399;
+}
+
+.primary-btn {
+  width: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #409eff 0%, #2f7cf6 100%);
+  color: #ffffff;
+  border: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #606266;
+  border: 2rpx solid #dcdfe6;
+  font-size: 24rpx;
+}
+
+.chip.active {
+  background: #409eff;
+  border-color: #409eff;
+  color: #ffffff;
+}
+
+.tabbar-placeholder {
+  height: 120rpx;
+}

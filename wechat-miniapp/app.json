@@ -1,0 +1,15 @@
+{
+  "pages": [
+    "pages/student/home/index",
+    "pages/student/study/index",
+    "pages/student/study-play/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "Tails 学生端",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f7fa"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
