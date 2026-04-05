@@ -1,0 +1,138 @@
+.profile-page {
+  padding: 32rpx 24rpx 140rpx;
+}
+
+.profile-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48rpx 32rpx;
+}
+
+.avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2f7cf6 0%, #5da5ff 100%);
+  color: #ffffff;
+  font-size: 48rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-name {
+  margin-top: 24rpx;
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #303133;
+}
+
+.profile-role,
+.profile-class {
+  margin-top: 12rpx;
+  color: #909399;
+}
+
+.section {
+  margin-top: 32rpx;
+}
+
+.info-card,
+.stats-card,
+.detail-item {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.info-row + .info-row {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 2rpx solid #f0f2f5;
+}
+
+.info-label {
+  color: #909399;
+}
+
+.info-value {
+  color: #303133;
+  text-align: right;
+}
+
+.rule-row,
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.stat-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 20rpx;
+}
+
+.rule-item,
+.stat-item {
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #f7fbff;
+  text-align: center;
+}
+
+.rule-label,
+.stat-label {
+  color: #909399;
+  font-size: 24rpx;
+}
+
+.rule-value,
+.stat-value {
+  margin-top: 12rpx;
+  color: #303133;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.stat-value.danger,
+.detail-status.danger {
+  color: #f56c6c;
+}
+
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  margin-top: 20rpx;
+}
+
+.detail-date {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #303133;
+}
+
+.detail-meta {
+  margin-top: 12rpx;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.detail-status {
+  margin-top: 12rpx;
+  color: #2f7cf6;
+  font-weight: 600;
+}
+
+.logout-btn {
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 30rpx;
+}

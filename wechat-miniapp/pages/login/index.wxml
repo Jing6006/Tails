@@ -1,0 +1,36 @@
+<view class="login-page container">
+  <view class="hero">
+    <view class="hero-badge">Tails</view>
+    <view class="hero-title">学生端小程序</view>
+    <view class="hero-subtitle">登录后查看学习首页和个人信息</view>
+  </view>
+
+  <view class="card login-card">
+    <view class="form-item">
+      <view class="form-label">账号</view>
+      <input
+        class="form-input"
+        placeholder="请输入账号"
+        value="{{form.username}}"
+        data-field="username"
+        bindinput="handleInput"
+      />
+    </view>
+
+    <view class="form-item">
+      <view class="form-label">密码</view>
+      <input
+        class="form-input"
+        password
+        placeholder="请输入密码"
+        value="{{form.password}}"
+        data-field="password"
+        bindinput="handleInput"
+      />
+    </view>
+
+    <view wx:if="{{errorMessage}}" class="error-message">{{errorMessage}}</view>
+
+    <button class="primary-btn login-btn" loading="{{loading}}" bindtap="handleLogin">登录</button>
+  </view>
+</view>

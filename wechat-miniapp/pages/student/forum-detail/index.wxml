@@ -1,0 +1,88 @@
+<view class="container detail-page">
+  <view wx:if="{{loading}}" class="card state-card">
+    <view class="state-title">正在加载帖子</view>
+    <view class="state-desc">请稍候...</view>
+  </view>
+
+  <view wx:elif="{{post}}">
+    <view class="card post-card">
+      <view class="post-author-row">
+        <view class="author-avatar large">{{post.avatarText}}</view>
+        <view class="post-author-main">
+          <view class="author-name">{{post.studentName}}</view>
+          <view class="post-tag-row">
+            <view class="category-tag">{{post.categoryName}}</view>
+            <view wx:if="{{post.isTop}}" class="post-badge danger">置顶</view>
+            <view wx:if="{{post.isEssence}}" class="post-badge warn">精华</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="post-title">{{post.title}}</view>
+      <view class="post-content">{{post.content}}</view>
+
+      <view wx:if="{{post.imageList.length}}" class="post-image-list">
+        <image wx:for="{{post.imageList}}" wx:key="*this" wx:for-item="imageUrl" class="post-image" src="{{imageUrl}}" mode="aspectFill" data-current="{{imageUrl}}" data-urls="{{post.images}}" bindtap="handlePreviewImage" />
+      </view>
+
+      <view class="post-stats-bar">
+        <view class="post-time">{{post.createTime || '刚刚发布'}}</view>
+        <view class="post-stats-text">浏览 {{post.viewCount}} · 评论 {{post.commentCount}} · 点赞 {{post.likeCount}}</view>
+      </view>
+    </view>
+
+    <view id="commentSection" class="section">
+      <view class="section-header">
+        <view class="section-title">评论区</view>
+        <view class="section-extra">{{comments.length}} 条</view>
+      </view>
+
+      <view wx:if="{{comments.length}}" class="comment-list">
+        <view class="card comment-item" wx:for="{{comments}}" wx:key="id">
+          <view class="comment-head">
+            <view class="comment-avatar">{{item.avatarText}}</view>
+            <view class="comment-body">
+              <view class="comment-head-row">
+                <view class="comment-name">{{item.studentName}}</view>
+                <view class="comment-time">{{item.createTime || '刚刚评论'}}</view>
+              </view>
+              <view wx:if="{{item.content}}" class="comment-content">{{item.content}}</view>
+              <image wx:if="{{item.image}}" class="comment-image" src="{{item.image}}" mode="aspectFill" data-current="{{item.image}}" data-urls="{{item.image}}" bindtap="handlePreviewImage" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="card state-card">
+        <view class="state-title">暂无评论</view>
+        <view class="state-desc">快来发表第一条评论。</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="card state-card">
+    <view class="state-title">帖子不存在</view>
+    <view class="state-desc">请返回列表重新选择。</view>
+  </view>
+</view>
+
+<view wx:if="{{post}}" class="detail-action-bar">
+  <view class="action-top-row">
+    <view class="action-pill {{post.isLiked ? 'active' : ''}} {{liking ? 'disabled' : ''}}" bindtap="handleLike">{{post.isLiked ? '已点赞' : '点赞'}} {{post.likeCount}}</view>
+    <view class="action-pill" bindtap="handleScrollToComments">评论区 {{comments.length}}</view>
+  </view>
+
+  <view wx:if="{{canComment}}" class="compose-panel">
+    <view class="compose-row">
+      <input class="compose-input" placeholder="写下你的想法..." value="{{commentInput}}" bindinput="handleCommentInput" confirm-type="send" bindconfirm="handleSubmitComment" />
+      <view class="compose-tool" bindtap="handleChooseCommentImage">{{uploadingCommentImage ? '上传中' : '图片'}}</view>
+      <view class="compose-send {{submitting || uploadingCommentImage ? 'disabled' : ''}}" bindtap="handleSubmitComment">发送</view>
+    </view>
+    <view wx:if="{{commentImage}}" class="compose-image-row">
+      <image class="compose-image-preview" src="{{commentImage}}" mode="aspectFill" data-current="{{commentImage}}" data-urls="{{commentImage}}" bindtap="handlePreviewImage" />
+      <view class="comment-image-remove" bindtap="handleRemoveCommentImage">删除图片</view>
+    </view>
+  </view>
+
+  <view wx:else class="compose-disabled">当前账号暂无评论权限，可继续浏览和点赞。</view>
+</view>

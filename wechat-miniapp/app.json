@@ -1,14 +1,47 @@
 {
   "pages": [
+    "pages/login/index",
     "pages/student/home/index",
     "pages/student/study/index",
-    "pages/student/study-play/index"
+    "pages/student/leave/index",
+    "pages/student/forum/index",
+    "pages/student/profile/index",
+    "pages/student/study-play/index",
+    "pages/student/forum-detail/index"
   ],
   "window": {
     "navigationBarTitleText": "Tails 学生端",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f7fa"
+  },
+  "tabBar": {
+    "color": "#909399",
+    "selectedColor": "#2f7cf6",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/student/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/student/study/index",
+        "text": "学习站"
+      },
+      {
+        "pagePath": "pages/student/leave/index",
+        "text": "请假申请"
+      },
+      {
+        "pagePath": "pages/student/forum/index",
+        "text": "论坛"
+      },
+      {
+        "pagePath": "pages/student/profile/index",
+        "text": "个人信息"
+      }
+    ]
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

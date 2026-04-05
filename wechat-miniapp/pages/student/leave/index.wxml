@@ -1,0 +1,67 @@
+<view class="container leave-page">
+  <view class="hero-card card">
+    <view class="hero-label">请假申请</view>
+    <view class="hero-title">提交请假</view>
+    <view class="hero-desc">选择开始时间、结束时间并填写原因后即可提交申请。</view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">申请信息</view>
+    <view class="card form-card">
+      <view class="form-item">
+        <view class="form-label">开始时间</view>
+        <view class="picker-row">
+          <picker mode="date" value="{{startDateValue}}" bindchange="handleDateChange" data-field="startDateValue">
+            <view class="form-picker {{startDateValue ? 'selected' : ''}}">{{startDateValue || '选择开始日期'}}</view>
+          </picker>
+          <picker mode="time" value="{{startTimeValue}}" bindchange="handleTimeChange" data-field="startTimeValue">
+            <view class="form-picker selected">{{startTimeValue}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="form-item">
+        <view class="form-label">结束时间</view>
+        <view class="picker-row">
+          <picker mode="date" value="{{endDateValue}}" bindchange="handleDateChange" data-field="endDateValue">
+            <view class="form-picker {{endDateValue ? 'selected' : ''}}">{{endDateValue || '选择结束日期'}}</view>
+          </picker>
+          <picker mode="time" value="{{endTimeValue}}" bindchange="handleTimeChange" data-field="endTimeValue">
+            <view class="form-picker selected">{{endTimeValue}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="form-item">
+        <view class="form-label">请假原因</view>
+        <textarea class="form-textarea" placeholder="请输入请假原因" value="{{form.reason}}" data-field="reason" bindinput="handleFieldInput"></textarea>
+      </view>
+      <button class="primary-btn submit-btn" loading="{{submitting}}" bindtap="handleSubmit">提交申请</button>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">我的请假记录</view>
+      <view wx:if="{{records.length}}" class="section-extra">共 {{records.length}} 条</view>
+    </view>
+
+    <view wx:if="{{records.length}}" class="record-list">
+      <view class="card record-item" wx:for="{{records}}" wx:key="id">
+        <view class="record-head">
+          <view class="record-period">{{item.periodText}}</view>
+          <view class="record-status {{item.status === 1 ? 'approved' : (item.status === 2 ? 'rejected' : 'pending')}}">{{item.statusText}}</view>
+        </view>
+        <view class="record-reason">{{item.reason}}</view>
+      </view>
+    </view>
+
+    <view wx:elif="{{recordsLoading}}" class="card empty-card">
+      <view class="empty-title">正在加载请假记录</view>
+      <view class="empty-desc">请稍候...</view>
+    </view>
+
+    <view wx:else class="card empty-card">
+      <view class="empty-title">暂无请假记录</view>
+      <view class="empty-desc">提交后会在这里显示审批状态。</view>
+    </view>
+  </view>
+</view>

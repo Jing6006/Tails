@@ -22,7 +22,25 @@
       "Bash(\"D:/Student/mysql-8.0.42-winx64/bin/mysql.exe\" -uroot -p123456 tails -e \"SELECT id, username, name, role_type, clazz_id FROM emp WHERE username IN \\('lijing','lujunyi'\\);\")",
       "Bash(\"D:/Student/mysql-8.0.42-winx64/bin/mysql.exe\" -uroot -p123456 tails -e \"SELECT id, student_id, warning_type, warning_month, status, handler_id, handled_time, update_time FROM student_warning_record ORDER BY update_time DESC LIMIT 10;\")",
       "Bash(\"D:/Student/mysql-8.0.42-winx64/bin/mysql.exe\" -uroot -p123456 tails -e \"SELECT id, username, name, role_type, clazz_id FROM emp WHERE id = 3;\")",
-      "Bash(\"D:/Student/mysql-8.0.42-winx64/bin/mysql.exe\" -uroot -p123456 tails -e \"SELECT r.id, s.name AS student_name, r.warning_type, r.status, r.handler_id, e.username AS handler_username, e.name AS handler_name, r.handled_time FROM student_warning_record r LEFT JOIN student s ON s.id = r.student_id LEFT JOIN emp e ON e.id = r.handler_id WHERE r.status = '已处理' ORDER BY r.handled_time DESC LIMIT 10;\")"
+      "Bash(\"D:/Student/mysql-8.0.42-winx64/bin/mysql.exe\" -uroot -p123456 tails -e \"SELECT r.id, s.name AS student_name, r.warning_type, r.status, r.handler_id, e.username AS handler_username, e.name AS handler_name, r.handled_time FROM student_warning_record r LEFT JOIN student s ON s.id = r.student_id LEFT JOIN emp e ON e.id = r.handler_id WHERE r.status = '已处理' ORDER BY r.handled_time DESC LIMIT 10;\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/pages/student/study/index.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/pages/student/study-play/index.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/pages/login/index.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/pages/student/home/index.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/pages/student/profile/index.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/app.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/utils/request.js\")",
+      "Bash(node --check \"D:/Student/Java/Tails/wechat-miniapp/utils/student.js\")",
+      "Bash(node:*)",
+      "Bash(cmd.exe /c where mvn)",
+      "Bash(cmd.exe /c \"cd /d D:\\\\Student\\\\Java\\\\Tails\\\\ui && npm.cmd run build\")",
+      "Bash(powershell.exe -Command \"Get-Command npm | Select-Object -ExpandProperty Source\")",
+      "Bash(powershell.exe -Command \"Get-Command mvn -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source\")",
+      "Bash(cmd.exe //c ver)",
+      "Bash(powershell.exe -NoProfile -Command \"Get-Command npm.cmd | Select-Object -ExpandProperty Source\")",
+      "Bash(powershell.exe -NoProfile -Command \"Get-Command java | Select-Object -ExpandProperty Source\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location 'D:\\\\Student\\\\Java\\\\Tails\\\\ui'; & 'D:\\\\Student\\\\Vue\\\\npm.cmd' run build\")",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location 'D:\\\\Student\\\\Java\\\\Tails\\\\tails-admin'; & '.\\\\\\\\mvnw.cmd' -q -DskipTests compile\")"
     ]
   }
 }

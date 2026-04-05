@@ -1,0 +1,184 @@
+.play-page {
+  padding: 24rpx;
+}
+
+.backend-card {
+  margin-bottom: 24rpx;
+  padding: 28rpx;
+  background: #fff8e8;
+  border: 2rpx solid #f7d794;
+}
+
+.backend-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #b88230;
+}
+
+.backend-desc {
+  margin-top: 12rpx;
+  line-height: 1.6;
+  color: #8c6a2f;
+}
+
+.video-panel {
+  overflow: hidden;
+  background: #000000;
+}
+
+.video-player,
+.mock-player {
+  width: 100%;
+  height: 420rpx;
+  display: block;
+  background: #000000;
+}
+
+.mock-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20rpx;
+}
+
+.mock-icon {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.mock-text {
+  width: 80%;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.section {
+  margin-top: 24rpx;
+}
+
+.info-card {
+  padding: 32rpx 28rpx;
+}
+
+.video-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #303133;
+  line-height: 1.5;
+}
+
+.video-subtitle {
+  margin-top: 12rpx;
+  color: #909399;
+  font-size: 24rpx;
+}
+
+.play-actions {
+  margin-top: 28rpx;
+  display: flex;
+  gap: 16rpx;
+}
+
+.play-action {
+  flex: 1;
+  height: 80rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.primary-action {
+  background: linear-gradient(135deg, #409eff 0%, #2f7cf6 100%);
+  color: #ffffff;
+}
+
+.secondary-action {
+  background: #f4f8ff;
+  color: #2f7cf6;
+}
+
+.progress-row {
+  margin-top: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.progress-label {
+  color: #606266;
+}
+
+.progress-value {
+  color: #2f7cf6;
+  font-weight: 600;
+}
+
+.progress-bar {
+  margin-top: 20rpx;
+}
+
+.progress-hint {
+  margin-top: 16rpx;
+  color: #909399;
+  font-size: 24rpx;
+}
+
+.meta-list {
+  margin-top: 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.meta-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.meta-label {
+  color: #909399;
+}
+
+.meta-value {
+  color: #303133;
+  text-align: right;
+}
+
+.state-card {
+  padding: 64rpx 32rpx;
+  text-align: center;
+}
+
+.state-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #303133;
+}
+
+.state-desc {
+  margin-top: 16rpx;
+  line-height: 1.6;
+  color: #909399;
+}
+
+.retry-btn {
+  margin-top: 32rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 30rpx;
+}

@@ -1,0 +1,115 @@
+<view class="container home-page">
+  <view class="hero-card card">
+    <view class="hero-label">学生端首页</view>
+    <view class="hero-title">你好，{{displayName}}</view>
+    <view class="hero-desc">{{currentDateText}}</view>
+    <view class="hero-time">当前时间 {{currentTimeText}}</view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">考勤打卡</view>
+    <view class="card attendance-card">
+      <view class="check-main">
+        <view class="check-btn {{submittingAction ? 'disabled' : ''}}" hover-class="check-btn-hover" bindtap="handleCheckAction">{{submittingAction ? '处理中' : actionText}}</view>
+        <view class="check-caption">{{checkInTime === '--:--' ? '上班打卡' : (checkOutTime === '--:--' ? '下班打卡' : '查看今日结果')}}</view>
+      </view>
+      <view class="attendance-hint">{{attendanceHint}}</view>
+
+      <view class="status-grid">
+        <view class="status-card-item">
+          <view class="status-label">规定上班</view>
+          <view class="status-value">{{workStartTime}}</view>
+        </view>
+        <view class="status-card-item">
+          <view class="status-label">规定下班</view>
+          <view class="status-value">{{workEndTime}}</view>
+        </view>
+        <view class="status-card-item">
+          <view class="status-label">签到时间</view>
+          <view class="status-value">
+            {{checkInTime}}
+            <text wx:if="{{isLate}}" class="status-tag late-tag">迟到</text>
+          </view>
+        </view>
+        <view class="status-card-item">
+          <view class="status-label">签退时间</view>
+          <view class="status-value">
+            {{checkOutTime}}
+            <text wx:if="{{isEarlyLeave}}" class="status-tag early-tag">早退</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">本月概览</view>
+    <view class="summary-grid">
+      <view class="card summary-card" wx:for="{{summaryCards}}" wx:key="label">
+        <view class="summary-value">{{item.value}}</view>
+        <view class="summary-label">{{item.label}}</view>
+        <view class="summary-hint">{{item.hint}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">系统公告</view>
+      <view wx:if="{{latestNotice}}" class="section-extra">点击查看详情</view>
+    </view>
+
+    <view wx:if="{{latestNotice}}" class="card latest-notice-card" data-source="latest" data-index="0" bindtap="handleNoticeTap">
+      <view class="latest-notice-label">最新公告</view>
+      <view class="latest-notice-title">{{latestNotice.title}}</view>
+      <view class="latest-notice-desc">{{latestNotice.preview}}</view>
+      <view class="latest-notice-meta">
+        <view class="latest-notice-time">{{latestNotice.timeText}}</view>
+        <view class="latest-notice-action">查看详情</view>
+      </view>
+    </view>
+
+    <view wx:elif="{{noticeLoading}}" class="card announcement-empty">
+      <view class="announcement-empty-title">正在加载公告</view>
+      <view class="announcement-empty-desc">请稍候...</view>
+    </view>
+
+    <view wx:else class="card announcement-empty">
+      <view class="announcement-empty-title">暂无系统公告</view>
+      <view class="announcement-empty-desc">后续课程安排和活动通知会显示在这里。</view>
+    </view>
+
+    <view wx:if="{{noticeList.length}}" class="notice-list">
+      <view
+        wx:for="{{noticeList}}"
+        wx:key="id"
+        class="card notice-item"
+        data-source="list"
+        data-index="{{index}}"
+        bindtap="handleNoticeTap"
+      >
+        <view class="notice-item-head">
+          <view class="notice-item-title">{{item.title}}</view>
+          <view class="notice-item-time">{{item.timeText}}</view>
+        </view>
+        <view class="notice-item-desc">{{item.preview}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">常用入口</view>
+    <view class="action-list">
+      <view
+        class="card action-card"
+        wx:for="{{quickActions}}"
+        wx:key="key"
+        data-key="{{item.key}}"
+        bindtap="handleQuickAction"
+      >
+        <view class="action-title">{{item.title}}</view>
+        <view class="action-desc">{{item.description}}</view>
+      </view>
+    </view>
+  </view>
+</view>

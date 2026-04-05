@@ -1,0 +1,85 @@
+<view class="container profile-page">
+  <view class="card profile-header">
+    <view class="avatar">{{avatarText}}</view>
+    <view class="profile-name">{{displayName}}</view>
+    <view class="profile-role">{{roleName}}</view>
+    <view class="profile-class">{{className || '未分班'}}</view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">账号信息</view>
+    <view class="card info-card">
+      <view class="info-row" wx:for="{{infoItems}}" wx:key="label">
+        <view class="info-label">{{item.label}}</view>
+        <view class="info-value">{{item.value}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">考勤规则与统计</view>
+    <view class="card stats-card">
+      <view class="rule-row">
+        <view class="rule-item">
+          <view class="rule-label">规定上班</view>
+          <view class="rule-value">{{workStartTime}}</view>
+        </view>
+        <view class="rule-item">
+          <view class="rule-label">规定下班</view>
+          <view class="rule-value">{{workEndTime}}</view>
+        </view>
+      </view>
+      <view class="stat-row">
+        <view class="stat-item">
+          <view class="stat-value">{{checkCount}}</view>
+          <view class="stat-label">本月打卡</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value danger">{{absentCount}}</view>
+          <view class="stat-label">本月缺勤</view>
+        </view>
+        <view class="stat-item">
+          <view class="stat-value">{{performanceScore}}</view>
+          <view class="stat-label">当前绩效分</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{monthlyStats.length}}" class="section">
+    <view class="section-title">月度签到明细</view>
+    <view class="detail-list">
+      <view class="card detail-item" wx:for="{{monthlyStats}}" wx:key="id">
+        <view class="detail-date">{{item.date}}</view>
+        <view class="detail-meta">签到 {{item.checkIn}} · 签退 {{item.checkOut}}</view>
+        <view class="detail-status">{{item.status}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{leaveRecords.length}}" class="section">
+    <view class="section-title">请假记录</view>
+    <view class="detail-list">
+      <view class="card detail-item" wx:for="{{leaveRecords}}" wx:key="id">
+        <view class="detail-date">{{item.periodText}}</view>
+        <view class="detail-meta">{{item.reason}}</view>
+        <view class="detail-status">{{item.statusText}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{performanceLogs.length}}" class="section">
+    <view class="section-title">绩效记录</view>
+    <view class="detail-list">
+      <view class="card detail-item" wx:for="{{performanceLogs}}" wx:key="id">
+        <view class="detail-date">{{item.createTime || '记录'}}</view>
+        <view class="detail-meta">{{item.reason}}</view>
+        <view class="detail-status danger">扣分 {{item.score}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <button class="primary-btn logout-btn" loading="{{logoutLoading}}" bindtap="handleLogout">退出登录</button>
+  </view>
+</view>

@@ -1,0 +1,197 @@
+<view class="container forum-page">
+  <view class="hero-card card">
+    <view class="hero-label">论坛</view>
+    <view class="hero-title">交流社区</view>
+    <view class="hero-desc">浏览推荐内容、参与讨论，也可以随时发帖分享。</view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">搜索帖子</view>
+    <view class="card search-card">
+      <input class="search-input" placeholder="输入关键词搜索帖子" value="{{keyword}}" bindinput="handleKeywordInput" confirm-type="search" bindconfirm="handleSearch" />
+      <view class="search-btn" bindtap="handleSearch">搜索</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">帖子分类</view>
+      <view class="section-extra">{{categories.length}} 个分类</view>
+    </view>
+    <scroll-view class="category-scroll" scroll-x enable-flex show-scrollbar="false">
+      <view class="category-list">
+        <view class="chip {{selectedCategory ? '' : 'active'}}" bindtap="handleSelectCategory" data-id="">全部</view>
+        <view class="chip {{selectedCategory == item.id ? 'active' : ''}}" wx:for="{{categories}}" wx:key="id" data-id="{{item.id}}" bindtap="handleSelectCategory">{{item.name}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view wx:if="{{permissionHint}}" class="section">
+    <view class="card permission-card">
+      <view class="permission-title">当前互动状态</view>
+      <view class="permission-desc">{{permissionHint}}</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">社区内容</view>
+      <view class="section-extra">{{allPosts.length}} 篇</view>
+    </view>
+    <view class="feed-tabs">
+      <view class="feed-tab {{feedMode === 'all' ? 'active' : ''}}" data-mode="all" bindtap="handleSelectFeedMode">全部</view>
+      <view class="feed-tab {{feedMode === 'essence' ? 'active' : ''}}" data-mode="essence" bindtap="handleSelectFeedMode">精华</view>
+      <view class="feed-tab {{feedMode === 'latest' ? 'active' : ''}}" data-mode="latest" bindtap="handleSelectFeedMode">最新</view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading && !hasVisiblePosts}}" class="section">
+    <view class="card empty-card">
+      <view class="empty-title">正在加载帖子</view>
+      <view class="empty-desc">请稍候...</view>
+    </view>
+  </view>
+
+  <block wx:elif="{{hasVisiblePosts}}">
+    <view wx:if="{{feedMode === 'all' && recommendedPosts.length}}" class="section">
+      <view class="section-header">
+        <view class="section-title">推荐讨论</view>
+        <view class="section-extra">{{recommendedPosts.length}} 篇</view>
+      </view>
+      <view class="post-list">
+        <view class="card post-card featured-post" wx:for="{{recommendedPosts}}" wx:key="id" data-id="{{item.id}}" bindtap="handleViewPost">
+          <view class="featured-label">{{item.featuredLabel}}</view>
+          <view class="post-head">
+            <view class="post-author">
+              <view class="author-avatar">{{item.avatarText}}</view>
+              <view class="author-info">
+                <view class="author-name-row">
+                  <view class="author-name">{{item.studentName}}</view>
+                  <view class="post-time">{{item.createTime || '刚刚发布'}}</view>
+                </view>
+                <view class="post-tag-row">
+                  <view class="category-tag">{{item.categoryName}}</view>
+                  <view wx:if="{{item.isTop}}" class="post-badge danger">顶</view>
+                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精</view>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view class="post-title">{{item.title}}</view>
+          <view class="post-desc">{{item.previewContent}}</view>
+          <view wx:if="{{item.imageList.length}}" class="post-images-preview">
+            <image wx:for="{{item.imageList}}" wx:key="*this" wx:for-item="imageUrl" class="preview-img" src="{{imageUrl}}" mode="aspectFill" />
+            <view wx:if="{{item.imageOverflow > 0}}" class="more-imgs">+{{item.imageOverflow}}</view>
+          </view>
+          <view class="post-footer">
+            <view class="post-stats-row">
+              <view class="stat-text">浏览 {{item.viewCount}}</view>
+              <view class="stat-text">评论 {{item.commentCount}}</view>
+              <view class="stat-text">点赞 {{item.likeCount}}</view>
+            </view>
+            <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{posts.length}}" class="section">
+      <view class="section-header">
+        <view class="section-title">{{listTitle}}</view>
+        <view class="section-extra">{{posts.length}} 篇</view>
+      </view>
+      <view class="post-list">
+        <view class="card post-card" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="handleViewPost">
+          <view class="post-head">
+            <view class="post-author">
+              <view class="author-avatar">{{item.avatarText}}</view>
+              <view class="author-info">
+                <view class="author-name-row">
+                  <view class="author-name">{{item.studentName}}</view>
+                  <view class="post-time">{{item.createTime || '刚刚发布'}}</view>
+                </view>
+                <view class="post-tag-row">
+                  <view class="category-tag">{{item.categoryName}}</view>
+                  <view wx:if="{{item.isTop}}" class="post-badge danger">顶</view>
+                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精</view>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view class="post-title">{{item.title}}</view>
+          <view class="post-desc">{{item.previewContent}}</view>
+          <view wx:if="{{item.imageList.length}}" class="post-images-preview">
+            <image wx:for="{{item.imageList}}" wx:key="*this" wx:for-item="imageUrl" class="preview-img" src="{{imageUrl}}" mode="aspectFill" />
+            <view wx:if="{{item.imageOverflow > 0}}" class="more-imgs">+{{item.imageOverflow}}</view>
+          </view>
+          <view class="post-footer">
+            <view class="post-stats-row">
+              <view class="stat-text">浏览 {{item.viewCount}}</view>
+              <view class="stat-text">评论 {{item.commentCount}}</view>
+              <view class="stat-text">点赞 {{item.likeCount}}</view>
+            </view>
+            <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="section">
+    <view class="card empty-card">
+      <view class="empty-title">{{emptyTitle}}</view>
+      <view class="empty-desc">{{emptyDesc}}</view>
+    </view>
+  </view>
+
+  <view class="floating-post-btn" bindtap="handleOpenPostForm">
+    <view class="floating-post-plus">+</view>
+    <view class="floating-post-label">发帖</view>
+  </view>
+
+  <view wx:if="{{postFormVisible}}" class="publish-mask" bindtap="handleClosePostForm">
+    <view class="publish-dialog" catchtap="handleStopPropagation">
+      <view class="publish-dialog-header">
+        <view class="publish-dialog-title">发布新帖子</view>
+        <view class="publish-dialog-close" bindtap="handleClosePostForm">×</view>
+      </view>
+
+      <view class="form-item">
+        <view class="form-label">标题</view>
+        <input class="form-input" placeholder="请输入帖子标题" value="{{postForm.title}}" data-field="title" bindinput="handlePostFieldInput" />
+      </view>
+
+      <view class="form-item">
+        <view class="form-label">选择分类</view>
+        <view wx:if="{{categories.length}}" class="publish-category-list">
+          <view class="publish-category-chip {{postForm.categoryId == item.id ? 'active' : ''}}" wx:for="{{categories}}" wx:key="id" data-id="{{item.id}}" bindtap="handleSelectPublishCategory">{{item.name}}</view>
+        </view>
+        <view wx:else class="form-tip">暂无可用分类，请稍后下拉刷新重试。</view>
+      </view>
+
+      <view class="form-item">
+        <view class="form-label">内容</view>
+        <textarea class="form-textarea" placeholder="分享你的想法..." value="{{postForm.content}}" data-field="content" bindinput="handlePostFieldInput"></textarea>
+      </view>
+
+      <view class="form-item">
+        <view class="section-header upload-header">
+          <view class="form-label">帖子图片</view>
+          <view class="section-extra">{{postForm.images.length}} / 9</view>
+        </view>
+        <view class="upload-grid">
+          <view class="upload-preview-item" wx:for="{{postForm.images}}" wx:key="*this">
+            <image class="upload-preview" src="{{item}}" mode="aspectFill" data-current="{{item}}" bindtap="handlePreviewSelectedPostImage" />
+            <view class="upload-remove" data-index="{{index}}" catchtap="handleRemovePostImage">×</view>
+          </view>
+          <view wx:if="{{postForm.images.length < 9}}" class="upload-add" bindtap="handleChoosePostImages">
+            <view class="upload-add-icon">+</view>
+            <view class="upload-add-text">{{uploadingPostImages ? '上传中...' : '上传图片'}}</view>
+          </view>
+        </view>
+      </view>
+
+      <button class="primary-btn publish-btn" loading="{{publishing}}" disabled="{{uploadingPostImages}}" bindtap="handlePublish">发布帖子</button>
+    </view>
+  </view>
+</view>

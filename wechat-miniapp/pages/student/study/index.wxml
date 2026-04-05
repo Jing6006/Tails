@@ -1,0 +1,101 @@
+<view class="container study-page">
+  <view class="hero-card card">
+    <view class="hero-label">学习站</view>
+    <view class="hero-title">视频学习</view>
+    <view class="hero-desc">按分类查看课程视频，支持本地续学和进度提示。</view>
+  </view>
+
+  <view wx:if="{{backendHint}}" class="section">
+    <view class="card backend-card">
+      <view class="backend-title">当前展示前端演示内容</view>
+      <view class="backend-desc">{{backendHint}}</view>
+      <button wx:if="{{authExpired}}" class="ghost-btn" bindtap="handleRelogin">重新登录</button>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">搜索内容</view>
+    <view class="card search-card">
+      <input
+        class="search-input"
+        placeholder="搜索当前分类已加载视频"
+        value="{{keyword}}"
+        bindinput="handleKeywordInput"
+        confirm-type="search"
+      />
+      <view wx:if="{{keyword}}" class="search-clear" bindtap="handleClearKeyword">清空</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title">学习分类</view>
+    <scroll-view class="category-scroll" scroll-x enable-flex show-scrollbar="false">
+      <view class="category-list">
+        <view
+          wx:for="{{categories}}"
+          wx:key="id"
+          class="chip {{item.id === activeCategoryId ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          data-name="{{item.name}}"
+          bindtap="handleCategoryTap"
+        >
+          {{item.name}}
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">视频列表</view>
+      <view class="section-extra">{{currentCategoryName || '请选择分类'}}</view>
+    </view>
+
+    <view wx:if="{{loading && !videos.length}}" class="card state-card">
+      <view class="state-title">{{emptyTitle}}</view>
+      <view class="state-desc">{{emptyDesc}}</view>
+    </view>
+
+    <view wx:elif="{{videos.length}}">
+      <view class="video-list">
+        <view
+          wx:for="{{videos}}"
+          wx:key="id"
+          class="card video-card"
+          data-id="{{item.id}}"
+          data-title="{{item.title}}"
+          data-category-name="{{item.categoryName}}"
+          bindtap="handleVideoTap"
+        >
+          <view class="cover-wrap">
+            <image wx:if="{{item.coverUrl}}" class="video-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+            <view wx:else class="video-cover placeholder-cover">视频</view>
+            <view class="duration-tag">{{item.durationText}}</view>
+          </view>
+
+          <view class="video-body">
+            <view class="video-title">{{item.title}}</view>
+            <view class="video-meta">
+              <view class="video-chip">{{item.categoryName}}</view>
+              <view class="video-time">{{item.uploadTime || '已支持本地进度记录'}}</view>
+            </view>
+            <view class="video-progress {{item.completed ? 'done' : (item.progress > 0 ? 'active' : '')}}">{{item.progressStatus}}</view>
+            <view class="video-hint">{{item.progressHint}}</view>
+            <view class="video-action">{{useMockData ? '查看页面效果' : (item.completed ? '再次观看' : (item.progress > 0 ? '继续学习' : '点击播放'))}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="list-footer muted">
+        {{useMockData ? '演示模式下不再加载更多' : (loadingMore ? '正在加载更多...' : (allVideos.length < total ? '上拉加载更多' : '已经到底了'))}}
+      </view>
+    </view>
+
+    <view wx:else class="card state-card">
+      <view class="state-title">{{emptyTitle}}</view>
+      <view class="state-desc">{{emptyDesc}}</view>
+    </view>
+  </view>
+
+  <view class="tabbar-placeholder"></view>
+</view>
