@@ -12,15 +12,19 @@ const {
 } = require("../../../utils/student")
 
 const app = getApp()
-const MOCK_VIDEO = {
-  id: "mock-101",
-  title: "前端演示视频",
-  categoryName: "演示模式",
-  duration: 900,
-  coverUrl: "",
-  url: ""
-}
+const LOGIN_EXPIRED_MESSAGE = "登录已失效，请重新登录后再播放视频"
 const PROGRESS_SYNC_INTERVAL = 12000
+
+function handleAuthExpired() {
+  wx.showToast({
+    title: LOGIN_EXPIRED_MESSAGE,
+    icon: "none"
+  })
+}
+
+function isUnauthorizedError(error) {
+  return Number(error?.statusCode) === 401
+}
 
 function isSuccess(result) {
   return result?.code === 1 || result?.code === 200
@@ -42,9 +46,7 @@ Page({
     progressText: "0%",
     lastPositionText: "尚未开始",
     continueAt: 0,
-    reachedEnd: false,
-    useMockData: false,
-    backendHint: ""
+    reachedEnd: false
   },
   onLoad(options) {
     const videoId = options?.videoId ? `${options.videoId}` : ""
@@ -62,20 +64,15 @@ Page({
     this.pendingSync = false
     this.setData({
       videoId,
-      continueAt: readStudyProgress(videoId),
-      useMockData: options?.mock === "1"
+      continueAt: readStudyProgress(videoId)
     })
-    if (options?.mock === "1") {
-      this.loadMockVideo(options)
-      return
-    }
     this.loadVideoDetail(options)
   },
   onReady() {
     this.videoCtx = wx.createVideoContext("studyVideo", this)
   },
   onShow() {
-    if (!app.globalData.loginUser) {
+    if (!app.hasLoginSession()) {
       wx.reLaunch({
         url: "/pages/login/index"
       })
@@ -90,7 +87,7 @@ Page({
     this.syncProgress({ force: true })
   },
   persistVideoMeta(videoInfo, extra = {}) {
-    if (!videoInfo?.id || this.data.useMockData) return
+    if (!videoInfo?.id) return
     const nextMeta = {
       id: `${videoInfo.id}`,
       title: videoInfo.title,
@@ -111,40 +108,10 @@ Page({
     }
     saveStudyVideoMeta(nextMeta)
   },
-  loadMockVideo(options = {}) {
-    const continueAt = readStudyProgress(this.data.videoId)
-    const duration = Number(MOCK_VIDEO.duration || 0)
-    const progressPercent = duration ? Math.min(100, Math.round((continueAt / duration) * 100)) : 0
-    const title = options.title ? decodeURIComponent(options.title) : MOCK_VIDEO.title
-    const categoryName = options.categoryName ? decodeURIComponent(options.categoryName) : MOCK_VIDEO.categoryName
-
-    this.setData({
-      loading: false,
-      errorMessage: "",
-      backendHint: "当前后端鉴权未通过，这里先展示播放页前端效果。",
-      videoInfo: {
-        ...MOCK_VIDEO,
-        id: this.data.videoId,
-        title,
-        categoryName,
-        durationText: formatDuration(duration)
-      },
-      continueAt,
-      progressPercent,
-      progressText: `${progressPercent}%`,
-      lastPositionText: continueAt ? `上次看到 ${formatDuration(continueAt)}` : "尚未开始",
-      reachedEnd: false,
-      useMockData: true
-    })
-    wx.setNavigationBarTitle({
-      title
-    })
-  },
   async loadVideoDetail(options = {}) {
     this.setData({
       loading: true,
-      errorMessage: "",
-      backendHint: ""
+      errorMessage: ""
     })
     try {
       const result = await request({
@@ -186,7 +153,7 @@ Page({
       this.lastReportedMaxPosition = watchedSeconds
       this.lastReportedLastPosition = continueAt
       this.lastSyncTimestamp = Date.now()
-      if (localWatched > remoteWatched && !this.data.useMockData) {
+      if (localWatched > remoteWatched) {
         this.pendingSync = true
       }
       if (continueAt > 0) {
@@ -199,8 +166,7 @@ Page({
         progressPercent,
         progressText: `${progressPercent}%`,
         lastPositionText,
-        reachedEnd,
-        useMockData: false
+        reachedEnd
       })
       this.persistVideoMeta(videoInfo, {
         completed: reachedEnd,
@@ -215,8 +181,13 @@ Page({
         this.syncProgress({ force: true })
       }
     } catch (error) {
-      if (error?.statusCode === 401) {
-        this.loadMockVideo(options)
+      if (isUnauthorizedError(error)) {
+        this.setData({
+          loading: false,
+          videoInfo: null,
+          errorMessage: "登录已失效，请重新登录后再试"
+        })
+        handleAuthExpired()
         return
       }
       this.setData({
@@ -251,7 +222,7 @@ Page({
       lastPositionSeconds: continueAt,
       maxPositionSeconds: Math.max(this.lastReportedMaxPosition || 0, continueAt)
     })
-    if (continueAt > 0 && this.videoCtx && !this.data.useMockData) {
+    if (continueAt > 0 && this.videoCtx) {
       this.videoCtx.seek(continueAt)
     }
   },
@@ -303,7 +274,7 @@ Page({
     }
   },
   async syncProgress({ force = false } = {}) {
-    if (this.data.useMockData || !this.data.videoInfo?.id || !app.globalData.loginUser) return
+    if (!this.data.videoInfo?.id || !app.hasLoginSession()) return
     const payload = this.buildProgressPayload()
     if (!payload.durationSeconds) return
     const advanced = payload.maxPositionSeconds - (this.lastReportedMaxPosition || 0)
@@ -339,7 +310,7 @@ Page({
     }
   },
   handleResumePlay() {
-    if (this.data.useMockData || !this.videoCtx || !this.data.continueAt) return
+    if (!this.videoCtx || !this.data.continueAt) return
     this.videoCtx.seek(this.data.continueAt)
     this.videoCtx.play()
   },
@@ -362,7 +333,7 @@ Page({
       resetProgress: true
     })
     this.syncProgress({ force: true })
-    if (!this.data.useMockData && this.videoCtx) {
+    if (this.videoCtx) {
       this.videoCtx.seek(0)
       this.videoCtx.play()
     }
@@ -386,7 +357,6 @@ Page({
     this.syncProgress({ force: true })
   },
   handleRetry() {
-    this.setData({ useMockData: false })
     this.loadVideoDetail({
       title: this.data.videoInfo?.title ? encodeURIComponent(this.data.videoInfo.title) : "",
       categoryName: this.data.videoInfo?.categoryName ? encodeURIComponent(this.data.videoInfo.categoryName) : ""

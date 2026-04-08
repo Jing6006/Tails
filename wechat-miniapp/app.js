@@ -6,10 +6,13 @@ App({
   },
   onLaunch() {
     const loginUser = this.normalizeLoginUser(wx.getStorageSync("loginUser") || null)
-    this.globalData.loginUser = loginUser
-    this.globalData.token = this.resolveToken(loginUser)
-    if (loginUser) {
+    const token = this.resolveToken(loginUser)
+    this.globalData.loginUser = token ? loginUser : null
+    this.globalData.token = token
+    if (token) {
       wx.setStorageSync("loginUser", loginUser)
+    } else {
+      wx.removeStorageSync("loginUser")
     }
   },
   normalizeLoginUser(loginUser) {
@@ -24,11 +27,19 @@ App({
     const realToken = loginUser.token || loginUser.data?.token || ""
     return typeof realToken === "string" ? realToken.trim() : ""
   },
+  hasLoginSession() {
+    return !!(this.globalData.loginUser && this.globalData.token)
+  },
   setLoginUser(loginUser) {
     const normalizedLoginUser = this.normalizeLoginUser(loginUser)
-    this.globalData.loginUser = normalizedLoginUser
-    this.globalData.token = this.resolveToken(normalizedLoginUser)
-    wx.setStorageSync("loginUser", normalizedLoginUser || "")
+    const token = this.resolveToken(normalizedLoginUser)
+    this.globalData.loginUser = token ? normalizedLoginUser : null
+    this.globalData.token = token
+    if (token) {
+      wx.setStorageSync("loginUser", normalizedLoginUser)
+    } else {
+      wx.removeStorageSync("loginUser")
+    }
   },
   clearLoginUser() {
     this.globalData.loginUser = null

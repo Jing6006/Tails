@@ -12,7 +12,7 @@ Page({
     errorMessage: ""
   },
   onShow() {
-    if (app.globalData.loginUser) {
+    if (app.hasLoginSession()) {
       wx.switchTab({
         url: "/pages/student/home/index"
       })
@@ -41,13 +41,19 @@ Page({
           password: password.trim()
         }
       })
-      if (result?.code !== 1 || !result?.data) {
+      if ((result?.code !== 1 && result?.code !== 200) || !result?.data) {
         this.setData({
           errorMessage: result?.msg || "登录失败，请稍后重试"
         })
         return
       }
       app.setLoginUser(result.data)
+      if (!app.hasLoginSession()) {
+        this.setData({
+          errorMessage: "登录返回缺少有效凭证，请联系管理员"
+        })
+        return
+      }
       wx.showToast({
         title: "登录成功",
         icon: "success"

@@ -1,7 +1,32 @@
 const app = getApp()
+let authRedirecting = false
 
 function getBaseUrl() {
   return app.globalData.baseUrl || "http://localhost:8081"
+}
+
+function handleUnauthorized() {
+  if (authRedirecting) return
+  authRedirecting = true
+  if (typeof app.clearLoginUser === "function") {
+    app.clearLoginUser()
+  }
+  const pages = getCurrentPages()
+  const currentRoute = pages[pages.length - 1]?.route || ""
+  if (currentRoute !== "pages/login/index") {
+    wx.showToast({
+      title: "登录已失效，请重新登录",
+      icon: "none"
+    })
+    setTimeout(() => {
+      wx.reLaunch({
+        url: "/pages/login/index"
+      })
+    }, 200)
+  }
+  setTimeout(() => {
+    authRedirecting = false
+  }, currentRoute === "pages/login/index" ? 500 : 1200)
 }
 
 function buildRequestError(res, result) {
@@ -33,9 +58,14 @@ function request(options) {
           resolve(result)
           return
         }
+        if (res.statusCode === 401) {
+          handleUnauthorized()
+          reject(buildRequestError(res, result))
+          return
+        }
         if (!silentError) {
           wx.showToast({
-            title: res.statusCode === 401 ? "登录已失效，请重新登录" : (result?.msg || "请求失败"),
+            title: result?.msg || "请求失败",
             icon: "none"
           })
         }
@@ -80,9 +110,14 @@ function uploadFile(options) {
           resolve(result)
           return
         }
+        if (res.statusCode === 401) {
+          handleUnauthorized()
+          reject(buildRequestError(res, result))
+          return
+        }
         if (!silentError) {
           wx.showToast({
-            title: res.statusCode === 401 ? "登录已失效，请重新登录" : (result?.msg || "上传失败"),
+            title: result?.msg || "上传失败",
             icon: "none"
           })
         }

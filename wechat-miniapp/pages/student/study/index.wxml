@@ -5,14 +5,6 @@
     <view class="hero-desc">按分类查看课程视频，支持本地续学和进度提示。</view>
   </view>
 
-  <view wx:if="{{backendHint}}" class="section">
-    <view class="card backend-card">
-      <view class="backend-title">当前展示前端演示内容</view>
-      <view class="backend-desc">{{backendHint}}</view>
-      <button wx:if="{{authExpired}}" class="ghost-btn" bindtap="handleRelogin">重新登录</button>
-    </view>
-  </view>
-
   <view class="section">
     <view class="section-title">搜索内容</view>
     <view class="card search-card">
@@ -81,13 +73,13 @@
             </view>
             <view class="video-progress {{item.completed ? 'done' : (item.progress > 0 ? 'active' : '')}}">{{item.progressStatus}}</view>
             <view class="video-hint">{{item.progressHint}}</view>
-            <view class="video-action">{{useMockData ? '查看页面效果' : (item.completed ? '再次观看' : (item.progress > 0 ? '继续学习' : '点击播放'))}}</view>
+            <view class="video-action">{{item.completed ? '再次观看' : (item.progress > 0 ? '继续学习' : '点击播放')}}</view>
           </view>
         </view>
       </view>
 
       <view class="list-footer muted">
-        {{useMockData ? '演示模式下不再加载更多' : (loadingMore ? '正在加载更多...' : (allVideos.length < total ? '上拉加载更多' : '已经到底了'))}}
+        {{loadingMore ? '正在加载更多...' : (allVideos.length < total ? '上拉加载更多' : '已经到底了')}}
       </view>
     </view>
 

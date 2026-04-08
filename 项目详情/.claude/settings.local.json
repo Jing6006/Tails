@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(PYTHONIOENCODING=utf-8 python -X utf8 - <<'PY'\nfrom zipfile import ZipFile\nfrom xml.etree import ElementTree as ET\npath = r'D:/Student/Java/Tails/项目详情/李璟开题报告.docx'\nns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}\nwith ZipFile\\(path\\) as z:\n    xml = z.read\\('word/document.xml'\\)\nroot = ET.fromstring\\(xml\\)\nparas = []\nfor p in root.findall\\('.//w:p', ns\\):\n    texts = [t.text or '' for t in p.findall\\('.//w:t', ns\\)]\n    text = ''.join\\(texts\\).strip\\(\\)\n    if text:\n        paras.append\\(text\\)\nfor i, p in enumerate\\(paras, 1\\):\n    print\\(f'{i:03d}: {p}'\\)\nPY)",
+      "Bash(PYTHONIOENCODING=utf-8 python -X utf8 - <<'PY'\nfrom zipfile import ZipFile\nfrom xml.etree import ElementTree as ET\npath = r'D:/Student/Java/Tails/项目详情/李璟开题报告.docx'\nns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}\nwith ZipFile\\(path\\) as z:\n    xml = z.read\\('word/document.xml'\\)\nroot = ET.fromstring\\(xml\\)\nfor ti, tbl in enumerate\\(root.findall\\('.//w:tbl', ns\\), 1\\):\n    print\\(f'--- TABLE {ti} ---'\\)\n    for ri, tr in enumerate\\(tbl.findall\\('./w:tr', ns\\), 1\\):\n        cells = []\n        for tc in tr.findall\\('./w:tc', ns\\):\n            texts = [t.text or '' for t in tc.findall\\('.//w:t', ns\\)]\n            cells.append\\(''.join\\(texts\\).strip\\(\\)\\)\n        print\\(ri, cells\\)\nPY)"
+    ]
+  }
+}

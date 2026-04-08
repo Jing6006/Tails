@@ -40,7 +40,12 @@
       "Bash(powershell.exe -NoProfile -Command \"Get-Command npm.cmd | Select-Object -ExpandProperty Source\")",
       "Bash(powershell.exe -NoProfile -Command \"Get-Command java | Select-Object -ExpandProperty Source\")",
       "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location 'D:\\\\Student\\\\Java\\\\Tails\\\\ui'; & 'D:\\\\Student\\\\Vue\\\\npm.cmd' run build\")",
-      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location 'D:\\\\Student\\\\Java\\\\Tails\\\\tails-admin'; & '.\\\\\\\\mvnw.cmd' -q -DskipTests compile\")"
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Set-Location 'D:\\\\Student\\\\Java\\\\Tails\\\\tails-admin'; & '.\\\\\\\\mvnw.cmd' -q -DskipTests compile\")",
+      "Bash(python -:*)",
+      "Bash(ls:*)",
+      "Bash(cmd.exe /c npm --version)",
+      "Bash(where.exe npm.cmd)",
+      "Bash(\"D:/Student/Vue/npm.cmd\" run:*)"
     ]
   }
 }

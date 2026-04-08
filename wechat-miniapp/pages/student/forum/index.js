@@ -12,6 +12,11 @@ function normalizeImageList(value) {
     .filter(Boolean)
 }
 
+function normalizeNumber(value) {
+  const number = Number(value || 0)
+  return Number.isNaN(number) ? 0 : number
+}
+
 function buildAvatarText(name) {
   const text = `${name || "同学"}`.trim()
   return text ? text.slice(0, 1) : "同"
@@ -33,6 +38,20 @@ function extractSortTime(value) {
 function formatPostTime(value) {
   const text = `${value || ""}`.replace("T", " ").replace(/\.\d+$/, "").trim()
   return text ? text.slice(5, 16) : ""
+}
+
+function calculateHotScore({ likeCount, commentCount, viewCount, isTop, isEssence, sortTime }) {
+  const now = Date.now()
+  const freshnessHours = sortTime ? Math.max(0, (now - sortTime) / 36e5) : 0
+  const freshnessBonus = Math.max(0, 18 - Math.min(freshnessHours, 18))
+  return Math.round(
+    normalizeNumber(likeCount) * 4
+      + normalizeNumber(commentCount) * 6
+      + normalizeNumber(viewCount) * 0.15
+      + normalizeNumber(isTop) * 12
+      + normalizeNumber(isEssence) * 10
+      + freshnessBonus
+  )
 }
 
 function buildPermissionHint(canPost, canComment) {
@@ -61,6 +80,18 @@ function buildEmptyState(feedMode, keyword, selectedCategory) {
       emptyDesc: "稍后回来看看新的交流内容。"
     }
   }
+  if (feedMode === "hot") {
+    return {
+      emptyTitle: "暂无热议内容",
+      emptyDesc: "等大家多参与几轮讨论，这里会更热闹。"
+    }
+  }
+  if (feedMode === "mine") {
+    return {
+      emptyTitle: "你还没有发过帖子",
+      emptyDesc: "点击右下角发帖按钮，开始第一次分享。"
+    }
+  }
   return {
     emptyTitle: "暂无帖子",
     emptyDesc: "点击右下角加号，发布第一条内容。"
@@ -76,30 +107,48 @@ function sortPostsByLatest(list) {
   })
 }
 
+function sortPostsByHot(list) {
+  return [...list].sort((left, right) => {
+    if ((right.hotScore || 0) !== (left.hotScore || 0)) {
+      return (right.hotScore || 0) - (left.hotScore || 0)
+    }
+    return (right.sortTime || 0) - (left.sortTime || 0)
+  })
+}
+
 function buildViewState(allPosts, feedMode, keyword, selectedCategory) {
-  const recommendedPosts = allPosts.filter((item) => item.isTop || item.isEssence)
-  const regularPosts = allPosts.filter((item) => !item.isTop && !item.isEssence)
+  const recommendedPosts = sortPostsByLatest(allPosts.filter((item) => item.isTop || item.isEssence)).slice(0, 3)
+  const hotCandidates = sortPostsByHot(allPosts.filter((item) => !item.isTop && !item.isEssence))
+  const hotPosts = hotCandidates.filter((item) => !recommendedPosts.some((post) => post.id === item.id)).slice(0, 3)
 
   let posts = []
-  let listTitle = "最新讨论"
+  let listTitle = "最新更新"
 
   if (feedMode === "essence") {
-    posts = allPosts.filter((item) => item.isEssence)
+    posts = sortPostsByLatest(allPosts.filter((item) => item.isEssence))
     listTitle = "精华帖子"
   } else if (feedMode === "latest") {
     posts = sortPostsByLatest(allPosts)
     listTitle = "最新讨论"
+  } else if (feedMode === "hot") {
+    posts = sortPostsByHot(allPosts)
+    listTitle = "热度榜单"
+  } else if (feedMode === "mine") {
+    posts = sortPostsByLatest(allPosts.filter((item) => item.isMine))
+    listTitle = "我的帖子"
   } else {
-    posts = regularPosts
-    listTitle = "最新讨论"
+    const hiddenIds = new Set([...recommendedPosts, ...hotPosts].map((item) => item.id))
+    posts = sortPostsByLatest(allPosts.filter((item) => !hiddenIds.has(item.id)))
+    listTitle = "最新更新"
   }
 
   const hasVisiblePosts = feedMode === "all"
-    ? (recommendedPosts.length > 0 || posts.length > 0)
+    ? (recommendedPosts.length > 0 || hotPosts.length > 0 || posts.length > 0)
     : posts.length > 0
 
   return {
     recommendedPosts: feedMode === "all" ? recommendedPosts : [],
+    hotPosts: feedMode === "all" ? hotPosts : [],
     posts,
     hasVisiblePosts,
     listTitle,
@@ -115,14 +164,42 @@ function normalizeCategories(list) {
   }))
 }
 
-function normalizePosts(list) {
+function normalizeForumStats(data = {}) {
+  return {
+    totalPosts: normalizeNumber(data.totalPosts),
+    totalComments: normalizeNumber(data.totalComments),
+    categoryCount: normalizeNumber(data.categoryCount),
+    featuredPostCount: normalizeNumber(data.featuredPostCount),
+    activeUsers: normalizeNumber(data.activeUsers),
+    myPostCount: normalizeNumber(data.myPostCount),
+    myCommentCount: normalizeNumber(data.myCommentCount),
+    myReceivedLikeCount: normalizeNumber(data.myReceivedLikeCount)
+  }
+}
+
+function normalizePosts(list, currentUserId) {
   const rows = Array.isArray(list) ? list : []
+  const normalizedUserId = `${currentUserId || ""}`
+
   return rows.map((item, index) => {
     const imageList = normalizeImageList(item.images)
-    const isTop = Number(item.isTop || item.IS_TOP || 0)
-    const isEssence = Number(item.isEssence || item.IS_ESSENCE || 0)
+    const isTop = normalizeNumber(item.isTop || item.IS_TOP)
+    const isEssence = normalizeNumber(item.isEssence || item.IS_ESSENCE)
     const studentName = item.studentName || item.student_name || "同学"
+    const studentId = `${item.studentId || item.student_id || ""}`
     const createRaw = item.createTime || item.create_time || ""
+    const sortTime = extractSortTime(createRaw)
+    const likeCount = normalizeNumber(item.likeCount)
+    const commentCount = normalizeNumber(item.commentCount)
+    const viewCount = normalizeNumber(item.viewCount)
+    const hotScore = calculateHotScore({
+      likeCount,
+      commentCount,
+      viewCount,
+      isTop,
+      isEssence,
+      sortTime
+    })
 
     return {
       id: `${item.id || item.ID || index}`,
@@ -132,29 +209,36 @@ function normalizePosts(list) {
       images: item.images || "",
       imageList: imageList.slice(0, 3),
       imageOverflow: Math.max(0, imageList.length - 3),
+      categoryId: `${item.categoryId || item.category_id || ""}`,
       categoryName: item.categoryName || item.category_name || item.name || item.NAME || "未分类",
+      studentId,
       studentName,
       avatarText: buildAvatarText(studentName),
       createTime: formatPostTime(createRaw),
-      sortTime: extractSortTime(createRaw),
-      viewCount: Number(item.viewCount || 0),
-      commentCount: Number(item.commentCount || 0),
-      likeCount: Number(item.likeCount || 0),
+      sortTime,
+      viewCount,
+      commentCount,
+      likeCount,
+      hotScore,
       isTop,
       isEssence,
       isLiked: !!item.isLiked,
       liking: false,
-      featuredLabel: isTop ? "置顶推荐" : (isEssence ? "精选内容" : "")
+      isMine: !!normalizedUserId && studentId === normalizedUserId,
+      featuredLabel: isTop ? "置顶推荐" : (isEssence ? "精选内容" : ""),
+      hotLabel: hotScore >= 60 ? "热议中" : (hotScore >= 35 ? "讨论中" : "")
     }
   })
 }
 
 function buildPostRequestData(selectedCategory, keyword) {
+  const loginUser = app.globalData.loginUser || {}
   return {
     page: 1,
     pageSize: 100,
     ...(selectedCategory ? { categoryId: Number(selectedCategory) } : {}),
-    ...(keyword ? { keyword } : {})
+    ...(keyword ? { keyword } : {}),
+    ...(loginUser.id ? { studentId: loginUser.id } : {})
   }
 }
 
@@ -176,17 +260,20 @@ async function uploadImages(tempFiles = []) {
 
 Page({
   data: {
+    currentUserId: "",
     categories: [],
     selectedCategory: "",
     keyword: "",
     feedMode: "all",
     allPosts: [],
     recommendedPosts: [],
+    hotPosts: [],
     posts: [],
     hasVisiblePosts: false,
-    listTitle: "最新讨论",
+    listTitle: "最新更新",
     emptyTitle: "暂无帖子",
     emptyDesc: "点击右下角加号，发布第一条内容。",
+    forumStats: normalizeForumStats(),
     canPost: true,
     canComment: true,
     permissionHint: "",
@@ -203,13 +290,19 @@ Page({
   },
   onShow() {
     if (!this.ensureLogin()) return
+
+    const currentUserId = `${app.globalData.loginUser?.id || ""}`
+    this.setData({ currentUserId })
+
     if (!this.initialized) {
       this.initialized = true
       this.loadInitialData()
       return
     }
+
     Promise.all([
       this.loadPermission(),
+      this.loadStats(),
       this.loadPosts()
     ])
   },
@@ -236,7 +329,8 @@ Page({
   async loadInitialData() {
     await Promise.all([
       this.loadCategories(),
-      this.loadPermission()
+      this.loadPermission(),
+      this.loadStats()
     ])
     await this.loadPosts()
     wx.stopPullDownRefresh()
@@ -276,6 +370,25 @@ Page({
     } catch (error) {
     }
   },
+  async loadStats() {
+    const userId = app.globalData.loginUser?.id
+    try {
+      const result = await request({
+        url: "/mobile/forum/stats",
+        data: userId ? { studentId: userId } : {},
+        silentError: true
+      })
+      if (!isSuccess(result)) {
+        this.setData({ forumStats: normalizeForumStats() })
+        return
+      }
+      this.setData({
+        forumStats: normalizeForumStats(result.data || {})
+      })
+    } catch (error) {
+      this.setData({ forumStats: normalizeForumStats() })
+    }
+  },
   async loadPosts() {
     this.setData({ loading: true })
     try {
@@ -288,7 +401,7 @@ Page({
         this.syncPostSections([])
         return
       }
-      this.syncPostSections(normalizePosts(result.data?.rows || result.data || []))
+      this.syncPostSections(normalizePosts(result.data?.rows || result.data || [], this.data.currentUserId))
     } catch (error) {
       this.syncPostSections([])
     } finally {
@@ -300,6 +413,14 @@ Page({
     this.setData({ keyword: event.detail.value || "" })
   },
   handleSearch() {
+    this.loadPosts()
+  },
+  handleClearSearch() {
+    if (!this.data.keyword && !this.data.selectedCategory) return
+    this.setData({
+      keyword: "",
+      selectedCategory: ""
+    })
     this.loadPosts()
   },
   handleSelectCategory(event) {
@@ -324,12 +445,15 @@ Page({
   async handleLikePost(event) {
     const postId = `${event.currentTarget.dataset.id || ""}`
     if (!postId) return
+
     const currentPost = this.data.allPosts.find((item) => `${item.id}` === postId)
     if (!currentPost || currentPost.liking) return
 
     const loginUser = app.globalData.loginUser || {}
     const nextLiked = !currentPost.isLiked
     const nextLikeCount = Math.max(0, currentPost.likeCount + (nextLiked ? 1 : -1))
+    const shouldUpdateMineLikes = currentPost.isMine
+    const previousMineLikes = this.data.forumStats.myReceivedLikeCount
 
     this.updatePostItem(postId, (post) => ({
       ...post,
@@ -337,6 +461,12 @@ Page({
       isLiked: nextLiked,
       likeCount: nextLikeCount
     }))
+
+    if (shouldUpdateMineLikes) {
+      this.setData({
+        "forumStats.myReceivedLikeCount": Math.max(0, previousMineLikes + (nextLiked ? 1 : -1))
+      })
+    }
 
     try {
       const result = await request({
@@ -354,6 +484,9 @@ Page({
           isLiked: currentPost.isLiked,
           likeCount: currentPost.likeCount
         }))
+        if (shouldUpdateMineLikes) {
+          this.setData({ "forumStats.myReceivedLikeCount": previousMineLikes })
+        }
         wx.showToast({ title: result?.msg || "操作失败", icon: "none" })
         return
       }
@@ -368,6 +501,9 @@ Page({
         isLiked: currentPost.isLiked,
         likeCount: currentPost.likeCount
       }))
+      if (shouldUpdateMineLikes) {
+        this.setData({ "forumStats.myReceivedLikeCount": previousMineLikes })
+      }
     }
   },
   handleOpenPostForm() {
@@ -421,11 +557,13 @@ Page({
       return
     }
     if (this.data.uploadingPostImages) return
+
     const remainCount = 9 - this.data.postForm.images.length
     if (remainCount <= 0) {
       wx.showToast({ title: "最多上传 9 张图片", icon: "none" })
       return
     }
+
     wx.chooseMedia({
       count: Math.min(remainCount, 9),
       mediaType: ["image"],
@@ -455,14 +593,26 @@ Page({
   },
   async handlePublish() {
     const { title, content, categoryId, images } = this.data.postForm
-    if (!title.trim() || !content.trim() || !categoryId) {
+    const cleanTitle = `${title || ""}`.trim()
+    const cleanContent = `${content || ""}`.trim()
+
+    if (!cleanTitle || !cleanContent || !categoryId) {
       wx.showToast({
         title: "请填写完整帖子信息",
         icon: "none"
       })
       return
     }
+    if (cleanTitle.length > 50) {
+      wx.showToast({ title: "标题最多 50 个字", icon: "none" })
+      return
+    }
+    if (cleanContent.length > 2000) {
+      wx.showToast({ title: "正文最多 2000 个字", icon: "none" })
+      return
+    }
     if (this.data.publishing || this.data.uploadingPostImages) return
+
     const loginUser = app.globalData.loginUser || {}
     this.setData({ publishing: true })
     try {
@@ -470,8 +620,8 @@ Page({
         url: "/mobile/forum/posts",
         method: "POST",
         data: {
-          title: title.trim(),
-          content: content.trim(),
+          title: cleanTitle,
+          content: cleanContent,
           categoryId: Number(categoryId),
           images: (images || []).join(","),
           studentId: loginUser.id,
@@ -485,6 +635,7 @@ Page({
         })
         return
       }
+
       wx.showToast({ title: "发布成功", icon: "success" })
       this.setData({
         postFormVisible: false,
@@ -495,8 +646,12 @@ Page({
           images: []
         }
       })
-      await this.loadPosts()
-      this.syncPostSections(this.data.allPosts, "all")
+
+      await Promise.all([
+        this.loadStats(),
+        this.loadPosts()
+      ])
+      this.syncPostSections(this.data.allPosts, "mine")
     } catch (error) {
     } finally {
       this.setData({ publishing: false })

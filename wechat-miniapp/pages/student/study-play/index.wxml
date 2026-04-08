@@ -11,14 +11,9 @@
   </view>
 
   <view wx:elif="{{videoInfo}}">
-    <view wx:if="{{backendHint}}" class="card backend-card">
-      <view class="backend-title">当前展示播放页演示效果</view>
-      <view class="backend-desc">{{backendHint}}</view>
-    </view>
-
     <view class="video-panel card">
       <video
-        wx:if="{{!useMockData && videoInfo.url}}"
+        wx:if="{{videoInfo.url}}"
         id="studyVideo"
         class="video-player"
         src="{{videoInfo.url}}"
@@ -31,17 +26,14 @@
         bindtimeupdate="handleTimeUpdate"
         bindended="handleEnded"
       ></video>
-      <view wx:else class="mock-player">
-        <view class="mock-icon">视频</view>
-        <view class="mock-text">后端未联通时，这里先展示播放器区域样式</view>
-      </view>
+      <view wx:else class="video-empty">当前视频暂无可播放地址</view>
     </view>
 
     <view class="section card info-card">
       <view class="video-title">{{videoInfo.title}}</view>
       <view class="video-subtitle">{{videoInfo.categoryName}}</view>
 
-      <view wx:if="{{!useMockData}}" class="play-actions">
+      <view class="play-actions">
         <view wx:if="{{continueAt > 0 && !reachedEnd}}" class="play-action primary-action" bindtap="handleResumePlay">继续播放</view>
         <view class="play-action secondary-action" bindtap="handleRestartPlay">{{continueAt > 0 && !reachedEnd ? '从头开始' : '重新播放'}}</view>
       </view>

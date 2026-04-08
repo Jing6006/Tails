@@ -1,1403 +1,515 @@
-# Tails 培训机构学员管理系统 - 完整技术文档
+# Tails 培训机构学员管理系统技术说明书
 
-## 📋 项目概述
-
-**项目名称：** Tails 培训机构学员管理系统  
-**项目类型：** 前后端分离的 Web 应用  
-**开发语言：** Java（后端）+ Vue 3（前端）  
-**用途：** 大四毕业设计项目  
-**核心功能：** 学员管理、员工管理、考勤管理、班级管理、数据导出、系统监控、AI 智能助手
+**文档版本：** v2.1
+**最后更新：** 2026-04-05
+**项目类型：** Web 管理端 + 微信小程序学生端双端应用
+**适用场景：** 毕业设计、项目汇报、系统交付说明
 
 ---
 
-## 🏗️ 系统架构
+## 1. 项目概述
 
-### 整体架构图
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     前端（Vue 3 + Vite）                      │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │ 页面层：登录、首页、学员管理、员工管理、考勤、报表等  │   │
-│  │ 状态管理：Pinia（权限、用户信息）                    │   │
-│  │ 路由：Vue Router（权限控制、动态菜单）              │   │
-│  │ UI 框架：Element Plus（组件库）                     │   │
-│  │ 图表：ECharts（数据可视化）                         │   │
-│  └──────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-                            ↕ HTTP/HTTPS
-┌─────────────────────────────────────────────────────────────┐
-│                  后端（Spring Boot 3.4.7）                    │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │ 控制层：LoginController、EmpController 等            │   │
-│  │ 业务层：EmpService、ExportService 等                │   │
-│  │ 数据层：MyBatis + MySQL 数据库                      │   │
-│  │ 缓存层：Redis（Token、公告缓存）                    │   │
-│  │ 工具层：JWT、Excel 导出、系统监控                   │   │
-│  └──────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-                            ↕
-┌─────────────────────────────────────────────────────────────┐
-│                    外部服务集成                               │
-│  ├─ MySQL 数据库（学员、员工、考勤等数据）                  │
-│  ├─ Redis 缓存（Token、公告、会话管理）                     │
-│  ├─ 阿里云 OSS（视频、文件存储）                           │
-│  ├─ DeepSeek AI API（智能问答）                            │
-│  └─ WebSocket（实时通知、请假申请推送）                    │
-└─────────────────────────────────────────────────────────────┘
-```
+Tails 是一个面向培训机构日常教学与管理场景的信息化系统，采用前后端分离架构，并在原有 Web 管理端基础上新增微信小程序学生端，形成“管理人员后台管理 + 学员移动端使用”的双端协同模式。
+
+系统围绕培训机构的核心业务展开，覆盖学员管理、员工管理、班级管理、考勤管理、请假申请、论坛互动、学习站视频、学习进度追踪、数据导出、系统监控和 AI 智能助手等功能。
+
+从项目定位上看，Tails 已不再是单一的后台 CRUD 系统，而是具备真实业务闭环、角色协同和移动端落地能力的综合管理平台。
 
 ---
 
-## 🔐 认证与授权系统
+## 2. 建设目标
 
-### 1. 登录流程
+本项目的建设目标主要包括以下几个方面：
 
-#### 后端登录处理（EmpServiceImpl.login）
-```
-用户输入用户名/密码
-    ↓
-检查 SuperAdmin 表（超级管理员）
-    ↓ 如果存在
-生成 JWT Token（包含 id、username、role、roleType）
-    ↓
-保存 Token 到 Redis（key: "token:{token}", 过期时间：12小时）
-    ↓
-返回 LogInfo（包含用户信息、权限列表、Token）
-    ↓
-检查 Emp 表（普通员工）
-    ↓ 如果存在
-获取员工的 roleType（班主任、讲师、学工主管等）
-    ↓
-根据 roleType 从 Permission 表查询权限列表
-    ↓
-生成 JWT Token 并保存到 Redis
-    ↓
-返回 LogInfo
-```
+1. **实现培训机构核心业务的信息化管理**
+   将学员、员工、班级、考勤、请假、论坛、学习站等核心业务统一纳入系统管理。
 
-#### 前端登录处理
-```javascript
-// 1. 发送登录请求
-POST /api/login
-{
-  "username": "lujunyi1",
-  "password": "123456"
-}
+2. **构建管理端与学生端双端协同体系**
+   管理端用于后台配置与运营管理，学生端用于日常签到、学习、请假和互动。
 
-// 2. 后端返回
-{
-  "code": 1,
-  "msg": "success",
-  "data": {
-    "id": 1,
-    "username": "lujunyi1",
-    "name": "陆俊义",
-    "role": "员工",
-    "roleType": "超级管理员",
-    "clazzId": null,
-    "permissions": ["emp_manage", "stu_manage", "clazz_manage", ...],
-    "token": "eyJhbGciOiJIUzI1NiJ9..."
-  }
-}
+3. **提升学习站业务深度**
+   在原有视频资源管理的基础上，补充学生观看进度持久化、管理端学习统计与明细查看能力。
 
-// 3. 前端保存到 localStorage
-localStorage.setItem('loginUser', JSON.stringify(data))
+4. **体现工程化与可扩展性**
+   引入 Swagger/OpenAPI、系统监控、Redis 缓存、文件上传、数据导出、WebSocket 和 AI 能力，提高项目完整度与答辩展示效果。
 
-// 4. 后续请求自动携带 Token
-headers: {
-  "token": "eyJhbGciOiJIUzI1NiJ9..."
-}
+---
+
+## 3. 系统总体架构
+
+### 3.1 架构概览
+
+```text
+┌───────────────────────────────────────────────┐
+│               Web 管理端（Vue 3）              │
+│  学员管理 / 员工管理 / 班级管理 / 考勤管理      │
+│  论坛管理 / 学习站管理 / 导出 / 监控 / AI       │
+└───────────────────────────────────────────────┘
+                     │ HTTP / token
+                     ▼
+┌───────────────────────────────────────────────┐
+│            微信小程序学生端（原生框架）         │
+│  首页考勤 / 学习站 / 请假申请 / 论坛 / 个人中心  │
+└───────────────────────────────────────────────┘
+                     │ HTTP / token
+                     ▼
+┌───────────────────────────────────────────────┐
+│         Spring Boot 后端（业务服务层）          │
+│  Controller / Service / Mapper / Redis / JWT  │
+└───────────────────────────────────────────────┘
+            │                │                │
+            ▼                ▼                ▼
+        MySQL            Redis            阿里云 OSS
+                                              │
+                                              ▼
+                                         视频/图片资源
 ```
 
-### 2. JWT Token 技术
+### 3.2 架构说明
 
-**文件：** `JwtUtils.java`
+- **Web 管理端** 负责后台业务配置、数据维护、统计查看和教师/员工角色使用场景。
+- **微信小程序学生端** 负责学生高频使用场景，包括签到、学习、请假、论坛互动和个人信息查询。
+- **Spring Boot 后端** 提供统一接口、权限校验、数据处理和业务编排能力。
+- **MySQL** 存储业务数据。
+- **Redis** 用于 token 管理、缓存和会话辅助。
+- **阿里云 OSS** 用于视频与图片等静态资源存储。
+- **WebSocket / AI 外部能力** 用于实时通知和智能问答扩展。
 
-```java
-// 密钥
-private static final String SIGNING_KEY = "bGlqaW5n";
+---
 
-// 过期时间：12小时
-private static final long EXPIRATION_TIME = 12 * 60 * 60 * 1000L;
+## 4. 技术栈说明
 
-// Token 生成
-String token = Jwts.builder()
-    .addClaims(claims)  // 包含 id、username、role、roleType
-    .setExpiration(expirationDate)
-    .signWith(SignatureAlgorithm.HS256, SIGNING_KEY)
-    .compact();
+### 4.1 后端技术栈
 
-// Token 解析
-Claims claims = Jwts.parser()
-    .setSigningKey(SIGNING_KEY)
-    .parseClaimsJws(token)
-    .getBody();
-```
+| 技术 | 说明 |
+|------|------|
+| Java 17 | 后端核心开发语言 |
+| Spring Boot 3.4.7 | 后端主框架 |
+| MyBatis | 数据访问层框架 |
+| MySQL 8.0+ | 关系型数据库 |
+| Redis 6.0+ | token 存储与缓存 |
+| JWT | 登录认证与身份解析 |
+| PageHelper | 分页查询 |
+| Apache POI | Excel 数据导出 |
+| OSHI | 服务器信息采集 |
+| WebSocket | 实时通知 |
+| 阿里云 OSS SDK | 视频与图片上传 |
+| OkHttp | AI 接口调用 |
 
-**Token 结构：**
-- **Header：** `{"alg":"HS256","typ":"JWT"}`
-- **Payload：** `{"id":1,"username":"lujunyi1","role":"员工","roleType":"超级管理员","exp":1711353600}`
-- **Signature：** HMAC-SHA256 签名
+### 4.2 前端技术栈
 
-### 3. Token 拦截器（TokenInterceptor）
+| 技术 | 说明 |
+|------|------|
+| Vue 3 | Web 管理端框架 |
+| Vite | Web 管理端构建工具 |
+| Element Plus | Web UI 组件库 |
+| Pinia | 状态管理 |
+| Vue Router | 路由控制 |
+| Axios | HTTP 请求封装 |
+| ECharts | 数据可视化 |
+| 微信小程序原生框架 | 学生端移动应用 |
+| JavaScript ES6+ | Web 与小程序脚本开发 |
 
-```java
-@Component
-public class TokenInterceptor implements HandlerInterceptor {
-    
-    @Override
-    public boolean preHandle(HttpServletRequest request, ...) {
-        // 1. 放行登录请求
-        if (requestURI.contains("/login")) return true;
-        
-        // 2. 从请求头获取 Token
-        String token = request.getHeader("token");
-        
-        // 3. 验证 Token 有效性
-        if (!tokenService.validateToken(token)) {
-            response.setStatus(401);  // Unauthorized
-            return false;
-        }
-        
-        // 4. 从 Token 提取用户信息
-        Integer userId = tokenService.getUserIdFromToken(token);
-        String username = tokenService.getUsernameFromToken(token);
-        String role = tokenService.getRoleFromToken(token);
-        
-        // 5. 保存到 ThreadLocal（CurrentHolder）
-        CurrentHolder.setCurrentId(userId);
-        CurrentHolder.setCurrentName(username);
-        CurrentHolder.setCurrentRole(role);
-        
-        // 6. 刷新 Token 过期时间
-        tokenService.refreshToken(token);
-        
-        return true;
-    }
-}
-```
+---
 
-### 4. Redis Token 存储
+## 5. 功能模块设计
 
-**文件：** `TokenServiceImpl.java`
+### 5.1 Web 管理端功能模块
 
-```java
-// Token 保存到 Redis
-public void saveToken(String token, Integer userId, String username, String role) {
-    String key = "token:" + token;
-    redisTemplate.opsForHash().put(key, "userId", userId);
-    redisTemplate.opsForHash().put(key, "username", username);
-    redisTemplate.opsForHash().put(key, "role", role);
-    redisTemplate.expire(key, 12, TimeUnit.HOURS);  // 12小时过期
-}
+1. **基础数据管理**
+   支持员工管理、学员管理、班级管理、部门管理等后台业务维护。
 
-// Token 验证
-public boolean validateToken(String token) {
-    try {
-        Claims claims = JwtUtils.parseToken(token);
-        String key = "token:" + token;
-        return redisTemplate.hasKey(key);  // 检查 Redis 中是否存在
-    } catch (Exception e) {
-        return false;
-    }
-}
+2. **考勤管理**
+   支持考勤配置、考勤记录查询、请假审批等教学管理场景。
 
-// Token 刷新（延长过期时间）
-public void refreshToken(String token) {
-    String key = "token:" + token;
-    redisTemplate.expire(key, 12, TimeUnit.HOURS);
-}
+3. **论坛管理**
+   支持帖子、评论、论坛相关业务维护。
 
-// Token 删除（登出）
-public void removeToken(String token) {
-    String key = "token:" + token;
-    redisTemplate.delete(key);
-}
-```
+4. **学习站管理**
+   支持视频分类管理、视频上传、视频删除、视频列表查看，以及新增的学习人数、已开始人数、已学完人数、平均进度等统计能力。
 
-### 5. 权限管理系统
+5. **数据导出**
+   支持学员、员工、考勤、班级、部门、论坛、日志等数据的 Excel 导出。
 
-**权限表结构：**
-```sql
--- 角色权限表
-CREATE TABLE role_permission (
-    id INT PRIMARY KEY,
-    role_type VARCHAR(50),  -- 超级管理员、普通员工、班主任等
-    permission_code VARCHAR(50)  -- emp_manage、stu_manage、clazz_manage 等
-);
-```
+6. **系统监控**
+   支持 CPU、内存、磁盘、JVM、数据库连接池和 Redis 状态查看。
 
-**权限检查流程：**
-```
+7. **AI 智能助手**
+   提供问答辅助能力，增强系统展示效果与交互能力。
+
+### 5.2 微信小程序学生端功能模块
+
+1. **登录与登录态恢复**
+   小程序启动时自动恢复本地保存的 `loginUser` 与 token，未登录时统一跳转登录页。
+
+2. **首页考勤工作台**
+   首页聚合今日签到/签退状态、本月出勤统计、系统公告和常用快捷入口。
+
+3. **学习站**
+   支持分类浏览、关键词搜索、视频详情、视频播放、断点续播、学习进度同步。
+
+4. **请假申请**
+   支持通过日期与时间选择器提交请假申请，避免手工输入时间造成格式问题。
+
+5. **论坛互动**
+   支持分类筛选、关键词搜索、推荐/最新/精华切换、发帖、图片上传、评论带图和图片预览。
+
+6. **个人中心**
+   聚合学生个人信息、班级信息、考勤统计、请假记录、绩效记录与退出登录操作。
+
+### 5.3 通用技术能力
+
+- 统一的 JWT + Redis 认证机制
+- 统一的 token 请求头校验机制
+- 视频与图片的 OSS 上传能力
+- 系统级分页查询能力
+- 管理端与学生端复用同一后端服务
+
+---
+
+## 6. 核心业务流程
+
+### 6.1 登录鉴权流程
+
+```text
 用户登录
-    ↓
-根据 roleType 查询 role_permission 表
-    ↓
-获取该角色的所有权限代码列表
-    ↓
-保存到 LogInfo 返回给前端
-    ↓
-前端 Pinia Store 保存权限列表
-    ↓
-路由守卫检查权限
-    ↓
-页面组件检查权限显示/隐藏菜单项
+  ↓
+后端校验账号密码
+  ↓
+生成 JWT token
+  ↓
+将 token 写入 Redis
+  ↓
+返回用户信息、权限信息与 token
+  ↓
+前端 / 小程序保存登录态
+  ↓
+后续请求通过请求头携带 token
+  ↓
+拦截器解析 token 并写入 CurrentHolder
 ```
 
-**前端权限检查（permission.js）：**
-```javascript
-// Pinia Store
-export const usePermissionStore = defineStore('permission', () => {
-  const permissions = ref([]);  // 权限代码列表
-  const userInfo = ref(null);   // 用户信息
-  
-  // 检查是否有某个权限
-  const hasPermission = (permissionCode) => {
-    return permissions.value.includes(permissionCode);
-  };
-  
-  // 检查是否是超级管理员
-  const isSuperAdmin = computed(() => {
-    return userInfo.value?.roleType === '超级管理员';
-  });
-});
+该流程使 Web 管理端与小程序学生端共用同一套认证体系，便于统一权限控制与会话管理。
 
-// 路由守卫
-router.beforeEach((to, from, next) => {
-  const permissionStore = usePermissionStore();
-  const requiredPermission = to.meta.requiresPermission;
-  
-  if (requiredPermission && !permissionStore.hasPermission(requiredPermission)) {
-    ElMessage.error('权限不足');
-    next(false);
-  } else {
-    next();
-  }
-});
+### 6.2 学习站学习进度闭环流程
+
+```text
+学生进入学习站播放页
+  ↓
+小程序读取本地缓存进度
+  ↓
+请求后端视频详情与远端进度
+  ↓
+按“更高进度优先”合并本地与远端数据
+  ↓
+播放过程中本地持续记录观看位置
+  ↓
+按节流策略向后端上报进度
+  ↓
+后端写入 sys_video_study_progress
+  ↓
+管理端学习站列表显示汇总数据
+  ↓
+管理端点击视频可查看学员学习明细
 ```
+
+该流程是本项目近阶段新增的重要能力，完成了从“视频资源管理”到“学习过程追踪”的业务升级。
+
+### 6.3 论坛互动流程
+
+```text
+学生进入论坛列表
+  ↓
+按分类 / 关键词 / 模式筛选帖子
+  ↓
+点击右下角悬浮按钮发帖
+  ↓
+上传图片并提交帖子内容
+  ↓
+进入帖子详情查看正文、图片与评论
+  ↓
+评论时可继续上传图片并参与互动
+```
+
+通过该流程，论坛模块从基础展示型功能增强为更接近真实移动社区的互动功能。
 
 ---
 
-## 💾 Redis 缓存系统
+## 7. 学习站进度设计说明
 
-### 1. Redis 配置（RedisConfig.java）
+### 7.1 设计目标
 
-```java
-@Configuration
-public class RedisConfig {
-    
-    @Bean
-    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
-        RedisTemplate<String, Object> template = new RedisTemplate<>();
-        template.setConnectionFactory(connectionFactory);
-        
-        // 使用 Jackson2JsonRedisSerializer 序列化
-        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer = 
-            new Jackson2JsonRedisSerializer<>(Object.class);
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        objectMapper.activateDefaultTyping(
-            LaissezFaireSubTypeValidator.instance, 
-            ObjectMapper.DefaultTyping.NON_FINAL, 
-            JsonTypeInfo.As.PROPERTY
-        );
-        jackson2JsonRedisSerializer.setObjectMapper(objectMapper);
-        
-        // Key 使用 String 序列化
-        StringRedisSerializer stringSerializer = new StringRedisSerializer();
-        template.setKeySerializer(stringSerializer);
-        template.setValueSerializer(jackson2JsonRedisSerializer);
-        template.setHashKeySerializer(stringSerializer);
-        template.setHashValueSerializer(jackson2JsonRedisSerializer);
-        
-        return template;
-    }
-}
-```
+学习站进度功能的目标并不只是记录学生“上次看到哪里”，而是同时满足以下三类需求：
 
-**序列化方案说明：**
-- **Key 序列化：** StringRedisSerializer（字符串）
-- **Value 序列化：** Jackson2JsonRedisSerializer（JSON）
-- **优点：** 保留类型信息，支持复杂对象序列化/反序列化
+1. **学生体验需求**：支持断点续播、网络异常下本地继续使用。
+2. **管理统计需求**：教师或员工可查看学习人数、完成率和学习明细。
+3. **数据可靠性需求**：避免拖动进度条或乱序请求导致学习进度倒退。
 
-### 2. Redis 缓存用途
+### 7.2 实现策略
 
-| 缓存 Key | 用途 | 过期时间 | 数据结构 |
-|---------|------|---------|---------|
-| `token:{token}` | 用户 Token 存储 | 12 小时 | Hash（userId、username、role） |
-| `notice:top5` | 首页系统公告（Top 5） | 24 小时 | List<Notice> |
-| `user:{userId}` | 用户信息缓存 | 1 小时 | User 对象 |
-| `permission:{roleType}` | 角色权限列表 | 24 小时 | List<String> |
+- 小程序侧采用“本地缓存优先 + 后端节流同步”的双层策略。
+- 本地缓存保证秒级更新体验。
+- 服务端保存持久化学习记录，供管理端统计使用。
+- 同一设备切换学生账号时，进度缓存按学员维度隔离。
+- 服务端保存 `max_position_seconds`，保证最高观看进度只增不减。
+- 视频学完后记录 `completed` 状态，管理端可直接统计已完成数据。
 
-### 3. RedisUtil 工具类
+### 7.3 管理端展示能力
 
-```java
-@Component
-public class RedisUtil {
-    
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
-    
-    // 设置缓存
-    public void setCacheObject(String key, Object value) {
-        redisTemplate.opsForValue().set(key, value);
-    }
-    
-    // 设置缓存并指定过期时间
-    public void setCacheObject(String key, Object value, long timeout, TimeUnit unit) {
-        redisTemplate.opsForValue().set(key, value, timeout, unit);
-    }
-    
-    // 获取缓存
-    public Object getCacheObject(String key) {
-        return redisTemplate.opsForValue().get(key);
-    }
-    
-    // 设置 List 缓存
-    public void setCacheList(String key, List<?> dataList) {
-        Long size = redisTemplate.opsForList().size(key);
-        if (size == null || size == 0) {
-            redisTemplate.opsForList().rightPushAll(key, dataList.toArray());
-        }
-    }
-    
-    // 获取 List 缓存
-    public <T> List<T> getCacheList(String key) {
-        return redisTemplate.opsForList().range(key, 0, -1);
-    }
-    
-    // 删除缓存
-    public void deleteObject(String key) {
-        redisTemplate.delete(key);
-    }
-    
-    // 设置过期时间
-    public void expire(String key, long timeout, TimeUnit unit) {
-        redisTemplate.expire(key, timeout, unit);
-    }
-}
-```
+管理端学习站列表现已支持以下字段：
+
+- 学习人数 `learnerCount`
+- 已开始人数 `startedCount`
+- 已学完人数 `completedCount`
+- 平均进度 `avgProgressPercent`
+- 最近学习时间 `lastStudyAt`
+
+同时可查看指定视频下每位学员的：
+
+- 学员姓名
+- 当前停留时长
+- 历史最高观看时长
+- 视频总时长
+- 进度百分比
+- 是否学完
+- 最近学习时间
 
 ---
 
-## 📊 数据导出系统
+## 8. 核心数据模型
 
-### 1. 导出功能架构
+### 8.1 主要业务表
 
-```
-前端（导出按钮）
-    ↓
-调用 exportApi（export.js）
-    ↓
-发送 GET 请求到后端
-    ↓
-ExportController 接收请求
-    ↓
-ExportService 获取数据
-    ↓
-ExportMapper 查询数据库
-    ↓
-ExcelExportUtil 生成 Excel 文件
-    ↓
-返回 byte[] 给前端
-    ↓
-前端下载文件
-```
+| 表名 | 说明 |
+|------|------|
+| `emp` | 员工信息表 |
+| `student` | 学员信息表 |
+| `clazz` | 班级信息表 |
+| `attendance` | 考勤记录表 |
+| `leave` | 请假申请相关表 |
+| `notice` | 系统公告表 |
+| `sys_video_category` | 学习站视频分类表 |
+| `sys_video_info` | 学习站视频信息表 |
+| `sys_video_study_progress` | 学员学习进度表 |
 
-### 2. 导出接口列表
+### 8.2 视频学习进度表说明
 
-| 接口 | 功能 | 参数 | 返回 |
-|------|------|------|------|
-| GET /export/students | 导出学员信息 | clazzId、name | Excel 文件 |
-| GET /export/employees | 导出员工信息 | deptId、name | Excel 文件 |
-| GET /export/attendance | 导出考勤记录 | name、date | Excel 文件 |
-| GET /export/classes | 导出班级信息 | 无 | Excel 文件 |
-| GET /export/depts | 导出部门信息 | 无 | Excel 文件 |
-| GET /export/forums | 导出论坛数据 | 无 | Excel 文件 |
-| GET /export/logs | 导出操作日志 | 无 | Excel 文件 |
+`sys_video_study_progress` 是本阶段新增的关键表，用于保存“学员 + 视频”维度的学习记录。
 
-### 3. Excel 导出工具（ExcelExportUtil.java）
+| 字段 | 含义 |
+|------|------|
+| `video_id` | 视频 ID |
+| `student_user_id` | 学员 ID |
+| `last_position_seconds` | 最近一次停留位置 |
+| `max_position_seconds` | 历史最高观看位置 |
+| `duration_seconds` | 视频总时长 |
+| `completed` | 是否学完 |
+| `completed_at` | 完成时间 |
+| `last_study_at` | 最近学习时间 |
+| `create_time` / `update_time` | 创建与更新时间 |
 
-```java
-public class ExcelExportUtil {
-    
-    public static byte[] generateExcel(
-        String sheetName, 
-        List<String> headers, 
-        List<Map<String, Object>> dataList
-    ) throws IOException {
-        // 1. 创建工作簿
-        Workbook workbook = new XSSFWorkbook();
-        Sheet sheet = workbook.createSheet(sheetName);
-        
-        // 2. 创建表头行
-        Row headerRow = sheet.createRow(0);
-        for (int i = 0; i < headers.size(); i++) {
-            Cell cell = headerRow.createCell(i);
-            cell.setCellValue(headers.get(i));
-            cell.setCellStyle(createHeaderStyle(workbook));  // 蓝色背景、加粗
-            sheet.autoSizeColumn(i);
-        }
-        
-        // 3. 填充数据行（按表头顺序）
-        int rowIndex = 1;
-        for (Map<String, Object> dataMap : dataList) {
-            Row row = sheet.createRow(rowIndex);
-            for (int colIndex = 0; colIndex < headers.size(); colIndex++) {
-                Cell cell = row.createCell(colIndex);
-                // 关键：按表头顺序从 Map 取值，保证列对齐
-                Object value = dataMap.get(headers.get(colIndex));
-                setCellValue(cell, value);
-                cell.setCellStyle(createDataStyle(workbook));
-            }
-            rowIndex++;
-        }
-        
-        // 4. 调整列宽
-        for (int i = 0; i < headers.size(); i++) {
-            sheet.setColumnWidth(i, sheet.getColumnWidth(i) + 1024);
-        }
-        
-        // 5. 写入字节数组
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        workbook.write(outputStream);
-        workbook.close();
-        
-        return outputStream.toByteArray();
-    }
-}
-```
-
-**关键点：**
-- 使用 Apache POI 5.2.3 生成 XLSX 文件
-- 表头样式：蓝色背景、白色加粗字体、居中对齐
-- 数据行样式：边框、居中对齐
-- **重要修复：** 按表头顺序从 Map 取值，防止列错位
-
-### 4. 导出数据处理（ExportServiceImpl.java）
-
-```java
-@Override
-public List<Map<String, Object>> getStudentExportData(Integer clazzId, String name) {
-    // 1. 查询数据库
-    List<Map<String, Object>> students = exportMapper.exportStudents(clazzId, name);
-    
-    // 2. 数据格式转换
-    for (int i = 0; i < students.size(); i++) {
-        Map<String, Object> student = students.get(i);
-        
-        // 添加序号
-        student.put("序号", i + 1);
-        
-        // 转换性别（1=男、2=女）
-        Integer gender = (Integer) student.get("性别");
-        if (gender != null) {
-            student.put("性别", gender == 1 ? "男" : "女");
-        }
-        
-        // 转换学历（1=初中、2=高中、3=大专、4=本科、5=硕士、6=博士）
-        Integer degree = (Integer) student.get("学历");
-        if (degree != null) {
-            String degreeStr = switch (degree) {
-                case 1 -> "初中";
-                case 2 -> "高中";
-                case 3 -> "大专";
-                case 4 -> "本科";
-                case 5 -> "硕士";
-                case 6 -> "博士";
-                default -> "其他";
-            };
-            student.put("学历", degreeStr);
-        }
-    }
-    
-    return students;
-}
-```
-
-### 5. 导出 SQL 查询（ExportMapper.xml）
-
-```xml
-<!-- 导出学员信息 -->
-<select id="exportStudents" resultType="java.util.Map">
-    SELECT
-        s.name AS '姓名',
-        s.no AS '学号',
-        s.gender AS '性别',
-        s.phone AS '手机号',
-        s.id_card AS '身份证号',
-        s.degree AS '学历',
-        c.name AS '班级',
-        s.graduation_date AS '入学日期',
-        s.violation_count AS '违纪次数',
-        s.violation_score AS '违纪扣分'
-    FROM student s
-    LEFT JOIN clazz c ON s.clazz_id = c.id
-    WHERE 1=1
-    <if test="clazzId != null">
-        AND s.clazz_id = #{clazzId}
-    </if>
-    <if test="name != null and name != ''">
-        AND s.name LIKE CONCAT('%', #{name}, '%')
-    </if>
-    ORDER BY s.id
-</select>
-```
+其中，`video_id + student_user_id` 构成唯一关系，用于保证一名学员对同一视频只有一条进度记录。
 
 ---
 
-## 📈 系统监控仪表盘
+## 9. 关键接口示例
 
-### 1. 监控功能架构
+### 9.1 登录接口
 
-```
-前端（monitor/index.vue）
-    ↓
-定时请求（5秒刷新）
-    ↓
-MonitorController 接收请求
-    ↓
-调用 OSHI 库获取系统信息
-    ↓
-调用 Redis 获取缓存信息
-    ↓
-调用 JMX 获取 JVM 信息
-    ↓
-调用数据库连接池获取连接信息
-    ↓
-返回 JSON 数据
-    ↓
-前端 ECharts 渲染图表
-```
-
-### 2. 监控接口列表
-
-| 接口 | 功能 | 返回数据 |
-|------|------|---------|
-| GET /monitor/server | 服务器性能 | CPU、内存、磁盘使用率 |
-| GET /monitor/jvm | JVM 信息 | 堆内存、线程数、加载类数 |
-| GET /monitor/database | 数据库连接池 | 活跃连接、空闲连接、总连接数 |
-| GET /monitor/redis | Redis 缓存 | 连接状态、版本、内存、Key 数量、命中率 |
-| GET /monitor/info | 系统信息 | OS、Java 版本、CPU 核心数 |
-
-### 3. 系统监控实现（MonitorController.java）
-
-```java
-@RestController
-@RequestMapping("/monitor")
-public class MonitorController {
-    
-    @Autowired
-    private DataSource dataSource;
-    
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
-    
-    private static final SystemInfo systemInfo = new SystemInfo();
-    
-    /**
-     * 获取服务器性能信息
-     */
-    @GetMapping("/server")
-    public Result getServerInfo() {
-        Map<String, Object> serverInfo = new HashMap<>();
-        
-        // CPU 信息
-        HardwareAbstractionLayer hardware = systemInfo.getHardware();
-        CentralProcessor processor = hardware.getProcessor();
-        
-        // 获取系统负载（1分钟平均值）
-        double systemLoad = processor.getSystemLoadAverage(1)[0];
-        int cpuCount = processor.getLogicalProcessorCount();
-        
-        // 计算 CPU 使用率
-        double cpuUsage = 0;
-        if (systemLoad > 0) {
-            cpuUsage = (systemLoad / cpuCount) * 100;
-            cpuUsage = Math.min(cpuUsage, 100.0);
-        } else {
-            // Windows 系统备用方案：用线程数估算
-            ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
-            int threadCount = threadBean.getThreadCount();
-            cpuUsage = Math.min((threadCount * 100.0 / cpuCount) * 0.1, 100.0);
-        }
-        
-        serverInfo.put("cpuUsage", Math.round(cpuUsage * 100.0) / 100.0);
-        serverInfo.put("cpuCore", cpuCount);
-        serverInfo.put("cpuName", processor.getProcessorIdentifier().getName());
-        
-        // 内存信息
-        GlobalMemory memory = hardware.getMemory();
-        long totalMemory = memory.getTotal();
-        long usedMemory = totalMemory - memory.getAvailable();
-        double memoryUsage = (double) usedMemory / totalMemory * 100;
-        
-        serverInfo.put("totalMemory", formatBytes(totalMemory));
-        serverInfo.put("usedMemory", formatBytes(usedMemory));
-        serverInfo.put("memoryUsage", Math.round(memoryUsage * 100.0) / 100.0);
-        
-        // 磁盘信息
-        OperatingSystem os = systemInfo.getOperatingSystem();
-        FileSystem fileSystem = os.getFileSystem();
-        
-        long totalDisk = 0;
-        long usedDisk = 0;
-        for (OSFileStore fileStore : fileSystem.getFileStores()) {
-            totalDisk += fileStore.getTotalSpace();
-            usedDisk += fileStore.getTotalSpace() - fileStore.getUsableSpace();
-        }
-        
-        double diskUsage = (double) usedDisk / totalDisk * 100;
-        serverInfo.put("totalDisk", formatBytes(totalDisk));
-        serverInfo.put("usedDisk", formatBytes(usedDisk));
-        serverInfo.put("diskUsage", Math.round(diskUsage * 100.0) / 100.0);
-        
-        // 系统运行时间
-        long uptime = os.getSystemUptime();
-        serverInfo.put("systemUptime", formatUptime(uptime));
-        
-        return Result.success(serverInfo);
-    }
-    
-    /**
-     * 获取 JVM 信息
-     */
-    @GetMapping("/jvm")
-    public Result getJvmInfo() {
-        Map<String, Object> jvmInfo = new HashMap<>();
-        
-        MemoryMXBean memoryBean = ManagementFactory.getMemoryMXBean();
-        MemoryUsage heapMemory = memoryBean.getHeapMemoryUsage();
-        
-        long maxMemory = heapMemory.getMax();
-        long usedMemory = heapMemory.getUsed();
-        double heapUsage = (double) usedMemory / maxMemory * 100;
-        
-        jvmInfo.put("jvmName", ManagementFactory.getRuntimeMXBean().getVmName());
-        jvmInfo.put("jvmVersion", ManagementFactory.getRuntimeMXBean().getVmVersion());
-        jvmInfo.put("maxMemory", formatBytes(maxMemory));
-        jvmInfo.put("usedMemory", formatBytes(usedMemory));
-        jvmInfo.put("heapUsage", Math.round(heapUsage * 100.0) / 100.0);
-        
-        ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
-        jvmInfo.put("threadCount", threadBean.getThreadCount());
-        jvmInfo.put("peakThreadCount", threadBean.getPeakThreadCount());
-        
-        ClassLoadingMXBean classBean = ManagementFactory.getClassLoadingMXBean();
-        jvmInfo.put("loadedClassCount", classBean.getLoadedClassCount());
-        
-        return Result.success(jvmInfo);
-    }
-    
-    /**
-     * 获取数据库连接池信息
-     */
-    @GetMapping("/database")
-    public Result getDatabaseInfo() {
-        Map<String, Object> dbInfo = new HashMap<>();
-        
-        try {
-            // 获取连接池信息（HikariCP）
-            if (dataSource instanceof com.zaxxer.hikari.HikariDataSource) {
-                com.zaxxer.hikari.HikariDataSource hikariDataSource = 
-                    (com.zaxxer.hikari.HikariDataSource) dataSource;
-                
-                dbInfo.put("connectionStatus", "正常");
-                dbInfo.put("activeConnections", hikariDataSource.getHikariPoolMXBean().getActiveConnections());
-                dbInfo.put("idleConnections", hikariDataSource.getHikariPoolMXBean().getIdleConnections());
-                dbInfo.put("totalConnections", hikariDataSource.getHikariPoolMXBean().getTotalConnections());
-                dbInfo.put("maximumPoolSize", hikariDataSource.getMaximumPoolSize());
-            }
-        } catch (Exception e) {
-            dbInfo.put("connectionStatus", "异常: " + e.getMessage());
-        }
-        
-        return Result.success(dbInfo);
-    }
-    
-    /**
-     * 获取 Redis 信息
-     */
-    @GetMapping("/redis")
-    public Result getRedisInfo() {
-        Map<String, Object> redisInfo = new HashMap<>();
-        
-        try {
-            if (redisTemplate != null) {
-                // 测试连接
-                try {
-                    String result = redisTemplate.getConnectionFactory().getConnection().ping();
-                    redisInfo.put("connectionStatus", "正常".equals(result) ? "正常" : result);
-                } catch (Exception e) {
-                    redisInfo.put("connectionStatus", "异常: " + e.getMessage());
-                }
-                
-                // 获取 Redis 详细信息
-                try {
-                    Properties info = (Properties) redisTemplate.execute((RedisCallback<Object>) connection -> {
-                        return connection.info();
-                    });
-                    
-                    if (info != null) {
-                        redisInfo.put("redisVersion", info.getProperty("redis_version"));
-                        redisInfo.put("usedMemory", info.getProperty("used_memory_human"));
-                        redisInfo.put("connectedClients", info.getProperty("connected_clients"));
-                        
-                        // 获取 Key 数量
-                        Long dbSize = (Long) redisTemplate.execute((RedisCallback<Object>) connection -> {
-                            return connection.dbSize();
-                        });
-                        redisInfo.put("keyCount", dbSize);
-                        
-                        // 计算缓存命中率
-                        String keyspaceHits = info.getProperty("keyspace_hits");
-                        String keyspaceMisses = info.getProperty("keyspace_misses");
-                        long hits = Long.parseLong(keyspaceHits != null ? keyspaceHits : "0");
-                        long misses = Long.parseLong(keyspaceMisses != null ? keyspaceMisses : "0");
-                        double hitRate = (hits + misses) > 0 ? (double) hits / (hits + misses) * 100 : 0;
-                        redisInfo.put("hitRate", Math.round(hitRate * 100.0) / 100.0);
-                    }
-                } catch (Exception e) {
-                    redisInfo.put("error", "无法获取详细信息: " + e.getMessage());
-                }
-            } else {
-                redisInfo.put("connectionStatus", "未配置");
-            }
-        } catch (Exception e) {
-            redisInfo.put("connectionStatus", "异常: " + e.getMessage());
-        }
-        
-        return Result.success(redisInfo);
-    }
-}
-```
-
-### 4. 前端监控页面（monitor/index.vue）
-
-```vue
-<script setup>
-import { ref, onMounted, onBeforeUnmount } from "vue";
-import * as echarts from "echarts";
-import { getServerInfoApi, getJvmInfoApi, getDatabaseInfoApi, getRedisInfoApi } from "@/api/monitor";
-
-const serverInfo = ref({});
-const jvmInfo = ref({});
-const dbInfo = ref({});
-const redisInfo = ref({});
-
-let cpuChart = null;
-let memoryChart = null;
-let jvmMemoryChart = null;
-let refreshTimer = null;
-
-// 加载监控数据
-const loadMonitorData = async () => {
-  const [serverRes, jvmRes, dbRes, redisRes] = await Promise.all([
-    getServerInfoApi(),
-    getJvmInfoApi(),
-    getDatabaseInfoApi(),
-    getRedisInfoApi(),
-  ]);
-  
-  serverInfo.value = serverRes.data;
-  jvmInfo.value = jvmRes.data;
-  dbInfo.value = dbRes.data;
-  redisInfo.value = redisRes.data;
-  
-  // 初始化图表
-  initCpuChart();
-  initMemoryChart();
-  initJvmMemoryChart();
-};
-
-// 初始化 CPU 使用率仪表盘
-const initCpuChart = () => {
-  if (!cpuChart) {
-    cpuChart = echarts.init(document.getElementById("cpuChart"));
-  }
-  
-  const usage = serverInfo.value.cpuUsage || 0;
-  const option = {
-    series: [
-      {
-        name: "CPU使用率",
-        type: "gauge",
-        radius: "90%",
-        min: 0,
-        max: 100,
-        itemStyle: {
-          color: usage > 80 ? "#f56c6c" : usage > 60 ? "#e6a23c" : "#67c23a",
-        },
-        progress: { show: true, width: 20 },
-        detail: {
-          valueAnimation: true,
-          formatter: "{value}%",
-          fontSize: 28,
-          fontWeight: "bold",
-        },
-        data: [{ value: usage.toFixed(1), name: "CPU使用率" }],
-      },
-    ],
-  };
-  
-  cpuChart.setOption(option);
-};
-
-// 定时刷新（5秒）
-onMounted(() => {
-  loadMonitorData();
-  refreshTimer = setInterval(loadMonitorData, 5000);
-});
-
-onBeforeUnmount(() => {
-  if (refreshTimer) clearInterval(refreshTimer);
-  if (cpuChart) cpuChart.dispose();
-  if (memoryChart) memoryChart.dispose();
-  if (jvmMemoryChart) jvmMemoryChart.dispose();
-});
-</script>
-
-<template>
-  <div class="monitor-container">
-    <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-row">
-      <el-col :span="6">
-        <div class="stat-card cpu-card">
-          <div class="stat-value">{{ serverInfo.cpuUsage || 0 }}%</div>
-          <div class="stat-label">CPU使用率</div>
-        </div>
-      </el-col>
-      <el-col :span="6">
-        <div class="stat-card memory-card">
-          <div class="stat-value">{{ serverInfo.memoryUsage || 0 }}%</div>
-          <div class="stat-label">内存使用率</div>
-        </div>
-      </el-col>
-    </el-row>
-    
-    <!-- 图表区域 -->
-    <el-row :gutter="20" class="chart-row">
-      <el-col :span="8">
-        <el-card class="chart-card">
-          <template #header>
-            <div class="card-header">CPU使用率</div>
-          </template>
-          <div id="cpuChart" style="height: 250px"></div>
-        </el-card>
-      </el-col>
-    </el-row>
-    
-    <!-- 数据库和 Redis 信息 -->
-    <el-row :gutter="20" class="info-row">
-      <el-col :span="12">
-        <el-card class="info-card">
-          <template #header>
-            <div class="card-header">数据库连接池</div>
-          </template>
-          <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="连接状态">
-              <el-tag :type="dbInfo.connectionStatus === '正常' ? 'success' : 'danger'">
-                {{ dbInfo.connectionStatus || '未知' }}
-              </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="活跃连接">{{ dbInfo.activeConnections || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="空闲连接">{{ dbInfo.idleConnections || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="总连接数">{{ dbInfo.totalConnections || 0 }}</el-descriptions-item>
-          </el-descriptions>
-        </el-card>
-      </el-col>
-      
-      <el-col :span="12">
-        <el-card class="info-card">
-          <template #header>
-            <div class="card-header">Redis 缓存</div>
-          </template>
-          <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="连接状态">
-              <el-tag :type="redisInfo.connectionStatus === '正常' ? 'success' : 'danger'">
-                {{ redisInfo.connectionStatus || '未知' }}
-              </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="Redis 版本">{{ redisInfo.redisVersion || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="已用内存">{{ redisInfo.usedMemory || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="Key 数量">{{ redisInfo.keyCount || 0 }}</el-descriptions-item>
-            <el-descriptions-item label="命中率">
-              <el-tag :type="redisInfo.hitRate > 80 ? 'success' : 'warning'">
-                {{ redisInfo.hitRate || 0 }}%
-              </el-tag>
-            </el-descriptions-item>
-          </el-descriptions>
-        </el-card>
-      </el-col>
-    </el-row>
-  </div>
-</template>
-
-<style scoped>
-.monitor-container {
-  padding: 20px;
-  background: #f5f7fa;
-}
-
-.stat-card {
-  padding: 20px;
-  border-radius: 12px;
-  color: white;
-  text-align: center;
-}
-
-.cpu-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.memory-card {
-  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-}
-
-.stat-value {
-  font-size: 28px;
-  font-weight: bold;
-}
-
-.stat-label {
-  font-size: 14px;
-  margin-top: 5px;
-  opacity: 0.9;
-}
-
-.chart-card {
-  border-radius: 12px;
-}
-
-.info-card {
-  border-radius: 12px;
-}
-</style>
-```
-
----
-
-## 🎯 核心技术栈总结
-
-### 后端技术栈
-
-| 技术 | 版本 | 用途 |
-|------|------|------|
-| **Spring Boot** | 3.4.7 | 核心框架 |
-| **Java** | 17 | 编程语言 |
-| **MyBatis** | 3.0.4 | ORM 框架 |
-| **MySQL** | 8.0+ | 数据库 |
-| **Redis** | 6.0+ | 缓存、Token 存储 |
-| **JWT** | 0.9.1 | 身份认证 |
-| **Apache POI** | 5.2.3 | Excel 导出 |
-| **OSHI** | 6.4.0 | 系统监控 |
-| **PageHelper** | 1.4.7 | 分页插件 |
-| **Lombok** | 1.18.30 | 代码生成 |
-| **Jackson** | 2.15+ | JSON 序列化 |
-| **WebSocket** | Spring Boot | 实时通知 |
-| **Aliyun OSS** | 3.17.4 | 文件存储 |
-| **OkHttp** | 4.10.0 | HTTP 客户端（DeepSeek API） |
-
-### 前端技术栈
-
-| 技术 | 版本 | 用途 |
-|------|------|------|
-| **Vue** | 3.2.38 | 前端框架 |
-| **Vite** | 3.0.9 | 构建工具 |
-| **Vue Router** | 4.1.5 | 路由管理 |
-| **Pinia** | 2.0.21 | 状态管理 |
-| **Element Plus** | 2.4.4 | UI 组件库 |
-| **Axios** | 1.7.2 | HTTP 客户端 |
-| **ECharts** | 5.5.1 | 数据可视化 |
-| **JavaScript** | ES6+ | 编程语言 |
-
----
-
-## 🗄️ 数据库表结构
-
-### 核心表
-
-```sql
--- 员工表
-CREATE TABLE emp (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    username VARCHAR(50) UNIQUE,
-    password VARCHAR(100),
-    name VARCHAR(50),
-    gender INT,  -- 1=男、2=女
-    phone VARCHAR(20),
-    job INT,  -- 职位：1=班主任、2=讲师等
-    dept_id INT,
-    role_type VARCHAR(50),  -- 超级管理员、普通员工等
-    entry_date DATE,
-    create_time DATETIME,
-    update_time DATETIME
-);
-
--- 学员表
-CREATE TABLE student (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(50),
-    no VARCHAR(50),  -- 学号
-    gender INT,
-    phone VARCHAR(20),
-    id_card VARCHAR(20),
-    degree INT,  -- 学历
-    clazz_id INT,
-    graduation_date DATE,
-    violation_count INT,
-    violation_score INT,
-    create_time DATETIME,
-    update_time DATETIME
-);
-
--- 班级表
-CREATE TABLE clazz (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(50),
-    begin_date DATE,
-    end_date DATE,
-    master_id INT,  -- 班主任 ID
-    subject INT,
-    create_time DATETIME,
-    update_time DATETIME
-);
-
--- 考勤表
-CREATE TABLE attendance (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    student_id INT,
-    attendance_date DATE,
-    check_in_time DATETIME,
-    check_out_time DATETIME,
-    create_time DATETIME
-);
-
--- 部门表
-CREATE TABLE dept (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(50),
-    create_time DATETIME,
-    update_time DATETIME
-);
-
--- 超级管理员表
-CREATE TABLE super_admin (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    username VARCHAR(50) UNIQUE,
-    password VARCHAR(100),
-    name VARCHAR(50),
-    create_time DATETIME
-);
-
--- 角色权限表
-CREATE TABLE role_permission (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    role_type VARCHAR(50),
-    permission_code VARCHAR(50)
-);
-
--- 权限表
-CREATE TABLE permission (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    code VARCHAR(50),
-    name VARCHAR(50),
-    description VARCHAR(200)
-);
-
--- 操作日志表
-CREATE TABLE operate_log (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    operate_emp_id INT,
-    class_name VARCHAR(100),
-    method_name VARCHAR(100),
-    method_params TEXT,
-    cost_time BIGINT,
-    operate_time DATETIME
-);
-
--- 系统公告表
-CREATE TABLE notice (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    title VARCHAR(100),
-    content TEXT,
-    create_user_id INT,
-    create_user_name VARCHAR(50),
-    create_time DATETIME,
-    update_time DATETIME
-);
-
--- 视频信息表
-CREATE TABLE sys_video_info (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    video_title VARCHAR(100),
-    category_id INT,
-    video_oss_url VARCHAR(500),  -- 阿里云 OSS URL
-    cover_url VARCHAR(500),
-    video_duration INT,
-    file_size BIGINT,
-    upload_user_id INT,
-    upload_time DATETIME,
-    status INT,  -- 1=已发布、0=草稿
-    del_flag INT  -- 0=未删除、1=已删除
-);
-```
-
----
-
-## 🚀 项目启动与部署
-
-### 后端启动
-
-```bash
-# 1. 进入项目目录
-cd D:\Student\Java\Tails\tails-admin
-
-# 2. Maven 编译
-mvn clean compile
-
-# 3. 运行 Spring Boot 应用
-mvn spring-boot:run
-
-# 或在 IDE 中运行 TailsApplication.java
-```
-
-### 前端启动
-
-```bash
-# 1. 进入项目目录
-cd D:\Student\Java\Tails\ui
-
-# 2. 安装依赖
-npm install
-
-# 3. 开发模式运行
-npm run dev
-
-# 4. 生产构建
-npm run build
-```
-
-### 环境要求
-
-- **Java：** JDK 17+
-- **Node.js：** v14+
-- **MySQL：** 8.0+
-- **Redis：** 6.0+
-- **Maven：** 3.6+
-
----
-
-## 📝 API 文档示例
-
-### 登录 API
-
-```
-POST /api/login
+```http
+POST /login
 Content-Type: application/json
-
-{
-  "username": "lujunyi1",
-  "password": "123456"
-}
-
-Response:
-{
-  "code": 1,
-  "msg": "success",
-  "data": {
-    "id": 1,
-    "username": "lujunyi1",
-    "name": "陆俊义",
-    "role": "员工",
-    "roleType": "超级管理员",
-    "clazzId": null,
-    "permissions": ["emp_manage", "stu_manage", ...],
-    "token": "eyJhbGciOiJIUzI1NiJ9..."
-  }
-}
 ```
 
-### 学员列表 API
+用途：用于 Web 管理端或其他客户端获取 token。
 
-```
-GET /api/stu/page?page=1&pageSize=10&name=&clazzId=
-Authorization: token={token}
+### 9.2 学生端学习站列表接口
 
-Response:
-{
-  "code": 1,
-  "msg": "success",
-  "data": {
-    "total": 100,
-    "rows": [
-      {
-        "id": 1,
-        "name": "张三",
-        "no": "2024001",
-        "gender": 1,
-        "phone": "13800138000",
-        "idCard": "110101199001011234",
-        "degree": 4,
-        "clazzName": "Java 班级 01",
-        "graduationDate": "2024-12-31",
-        "violationCount": 0,
-        "violationScore": 0
-      }
-    ]
-  }
-}
+```http
+GET /student/video-station/videos?page=1&pageSize=10&categoryId=1&keyword=Java
+Header: token: {studentToken}
 ```
 
-### 导出学员信息 API
+用途：获取学生端视频列表，并携带当前学生的学习进度摘要。
 
+### 9.3 学生端学习进度上报接口
+
+```http
+POST /student/video-station/videos/{id}/progress
+Header: token: {studentToken}
+Content-Type: application/json
 ```
-GET /api/export/students?clazzId=1&name=
-Authorization: token={token}
 
-Response: Excel 文件（二进制）
+用途：上报当前学生对指定视频的观看进度。
+
+### 9.4 管理端学习站视频分页接口
+
+```http
+GET /study/videos?page=1&pageSize=10&categoryId=1&keyword=
+Header: token: {adminToken}
+```
+
+用途：获取管理端学习站视频列表，并展示学习汇总数据。
+
+### 9.5 管理端视频学习明细接口
+
+```http
+GET /study/videos/{id}/progress?page=1&pageSize=10
+Header: token: {adminToken}
+```
+
+用途：查看某个视频下各学员的学习进度明细。
+
+### 9.6 数据导出接口
+
+```http
+GET /export/students?clazzId=1&name=
+Header: token: {adminToken}
+```
+
+用途：导出学员数据 Excel 文件。
+
+---
+
+## 10. 项目目录结构
+
+```text
+Tails/
+├── tails-admin/                 # Spring Boot 后端
+│   ├── src/main/java/org/lj/tails/
+│   │   ├── controller/          # 控制层
+│   │   ├── service/             # 业务层
+│   │   ├── mapper/              # Mapper 接口
+│   │   ├── pojo/                # 实体、VO、DTO
+│   │   ├── utils/               # JWT、Redis、OSS、CurrentHolder 等工具
+│   │   ├── config/              # Swagger、Redis、WebMvc 等配置
+│   │   └── interceptor/         # token 拦截器等
+│   ├── src/main/resources/
+│   │   ├── application.yml      # 后端配置文件
+│   │   ├── tails.sql            # 基础业务表 SQL
+│   │   └── video-station.sql    # 学习站相关 SQL
+│   └── pom.xml
+├── ui/                          # Vue 3 管理端
+│   ├── src/views/               # 页面视图
+│   ├── src/api/                 # 接口封装
+│   ├── src/stores/              # Pinia 状态管理
+│   ├── src/router/              # 路由配置
+│   └── src/utils/               # 请求封装、鉴权工具
+├── wechat-miniapp/              # 微信小程序学生端
+│   ├── app.js                   # 全局配置、登录态恢复
+│   ├── app.json                 # 页面注册与 tabBar
+│   ├── pages/student/home/      # 首页考勤
+│   ├── pages/student/study/     # 学习站列表
+│   ├── pages/student/study-play/# 视频播放与进度同步
+│   ├── pages/student/leave/     # 请假申请
+│   ├── pages/student/forum/     # 论坛列表与发帖
+│   ├── pages/student/forum-detail/
+│   └── pages/student/profile/   # 个人中心
+└── 项目详情/                     # 项目文档目录
 ```
 
 ---
 
-## 🎓 毕设亮点功能
+## 11. 项目部署与运行
 
-### 1. 完整的 RBAC 权限系统
-- 三层权限模型：超级管理员 → 普通员工 → 学员
-- 细粒度权限控制（emp_manage、stu_manage 等）
-- 动态菜单显示/隐藏
+### 11.1 运行环境
 
-### 2. 数据导出功能
-- 支持 7 种数据导出（学员、员工、考勤、班级、部门、论坛、日志）
-- 自动格式转换（性别、学历、职位等）
-- 美观的 Excel 样式（蓝色表头、自动列宽）
+- JDK 17+
+- Maven 3.6+
+- Node.js 14+
+- MySQL 8.0+
+- Redis 6.0+
+- 微信开发者工具（最新稳定版）
 
-### 3. 实时系统监控仪表盘
-- CPU、内存、磁盘使用率监控
-- JVM 堆内存、线程数监控
-- 数据库连接池监控
-- Redis 缓存监控（命中率、Key 数量）
-- 5 秒自动刷新
+### 11.2 后端启动
 
-### 4. AI 智能问答系统
-- 集成 DeepSeek AI API
-- 支持多轮对话
-- 自动意图识别（跳转到相关页面）
-- 会话历史管理
+```bash
+cd D:\Student\Java\Tails\tails-admin
+mvn clean compile
+mvn spring-boot:run
+```
 
-### 5. WebSocket 实时通知
-- 请假申请实时推送
-- 系统消息实时提醒
+后端默认端口：`8081`
+
+启动后可访问：
+- API 服务：`http://localhost:8081`
+- Swagger UI：`http://localhost:8081/swagger-ui.html`
+- OpenAPI 文档：`http://localhost:8081/v3/api-docs`
+
+### 11.3 管理端启动
+
+```bash
+cd D:\Student\Java\Tails\ui
+npm install
+npm run dev
+```
+
+### 11.4 微信小程序启动
+
+1. 使用微信开发者工具导入 `D:\Student\Java\Tails\wechat-miniapp`
+2. 检查 `app.js` 中 `baseUrl` 是否指向当前后端地址
+3. 编译后使用学生账号登录，即可体验首页、学习站、请假、论坛和个人中心功能
 
 ---
 
-## 📚 项目文件结构
+## 12. 项目特色与创新点
 
-```
-tails-admin/
-├── src/main/java/org/lj/tails/
-│   ├── controller/          # 控制层
-│   │   ├── LoginController.java
-│   │   ├── EmpController.java
-│   │   ├── ExportController.java
-│   │   ├── MonitorController.java
-│   │   └── ...
-│   ├── service/             # 业务层
-│   │   ├── EmpService.java
-│   │   ├── ExportService.java
-│   │   └── ...
-│   ├── mapper/              # 数据层
-│   │   ├── EmpMapper.java
-│   │   ├── ExportMapper.java
-│   │   └── ...
-│   ├── pojo/                # 实体类
-│   │   ├── Emp.java
-│   │   ├── Student.java
-│   │   ├── LogInfo.java
-│   │   └── ...
-│   ├── utils/               # 工具类
-│   │   ├── JwtUtils.java
-│   │   ├── ExcelExportUtil.java
-│   │   ├── RedisUtil.java
-│   │   └── ...
-│   ├── config/              # 配置类
-│   │   ├── RedisConfig.java
-│   │   └── ...
-│   └── Interceptor/         # 拦截器
-│       └── TokenInterceptor.java
-├── src/main/resources/
-│   ├── mapper/              # MyBatis XML 映射文件
-│   │   ├── EmpMapper.xml
-│   │   ├── ExportMapper.xml
-│   │   └── ...
-│   └── application.yml      # 配置文件
-└── pom.xml                  # Maven 依赖配置
+### 12.1 双端协同设计
 
-ui/
-├── src/
-│   ├── views/               # 页面组件
-│   │   ├── login/
-│   │   ├── index/
-│   │   ├── emp/
-│   │   ├── stu/
-│   │   ├── monitor/
-│   │   └── ...
-│   ├── api/                 # API 接口
-│   │   ├── login.js
-│   │   ├── emp.js
-│   │   ├── export.js
-│   │   ├── monitor.js
-│   │   └── ...
-│   ├── stores/              # Pinia 状态管理
-│   │   └── permission.js
-│   ├── router/              # 路由配置
-│   │   └── index.js
-│   ├── utils/               # 工具函数
-│   │   ├── request.js       # Axios 配置
-│   │   └── auth.js
-│   └── main.js              # 入口文件
-├── package.json
-└── vite.config.js
-```
+本项目同时提供 Web 管理端和微信小程序学生端，不仅覆盖后台管理场景，也覆盖学生高频移动端使用场景，完整性明显高于单端系统。
+
+### 12.2 学习站进度闭环
+
+通过新增学习进度持久化表和前后端协同逻辑，实现了：
+- 学生端断点续播
+- 管理端学习统计
+- 学员学习明细查看
+- 完成状态追踪
+
+该能力是本项目从“资源管理”提升到“学习过程管理”的关键体现。
+
+### 12.3 论坛互动能力增强
+
+论坛模块支持分类发帖、图片上传、评论带图和多模式浏览，增强了学生端互动属性，提升了系统活跃度和实际使用价值。
+
+### 12.4 工程化能力补充
+
+项目已具备 Swagger/OpenAPI、数据导出、系统监控、Redis 缓存、OSS 上传、AI 助手等工程化特征，有利于项目展示与后续扩展。
 
 ---
 
-## 🔧 常见问题排查
+## 13. 常见问题排查
 
-### 1. 登录失败
-- 检查用户名/密码是否正确
+### 13.1 登录失败
+
+- 检查用户名和密码是否正确
 - 检查 Redis 是否正常运行
-- 查看后端日志中的错误信息
+- 检查 token 是否被正确写入请求头
+- 查看后端日志中的认证异常信息
 
-### 2. Token 过期
-- Token 有效期为 12 小时
-- 每次请求会自动刷新 Token 过期时间
-- 如果 Token 过期，需要重新登录
+### 13.2 小程序无法联调后端
 
-### 3. 导出文件列错位
-- 确保 ExcelExportUtil 按表头顺序从 Map 取值
-- 检查 SQL 查询的列别名是否与表头一致
+- 检查小程序 `app.js` 中的 `baseUrl` 配置
+- 检查后端是否已启动在 `8081` 端口
+- 检查开发者工具网络请求是否被拦截或地址填写错误
 
-### 4. 系统监控数据为 0
-- Windows 系统下 CPU 使用率可能为 0（系统负载 API 不支持）
-- 使用备用方案：线程数估算
-- 检查 Redis 连接是否正常
+### 13.3 学习进度未显示
 
-### 5. 权限不足
-- 检查用户的 roleType 是否正确
-- 检查 role_permission 表中是否配置了权限
-- 检查路由的 meta.requiresPermission 是否设置
+- 检查 `sys_video_study_progress` 表是否已初始化
+- 检查学生端播放接口与进度上报接口是否带上学生 token
+- 检查是否已有对应学员与视频的学习记录
+- 检查管理端学习站查询条件是否过滤了目标视频
 
----
+### 13.4 Swagger 无法访问
 
-## 📞 技术支持
-
-如有问题，请查看：
-- 后端日志：`tails-admin/logs/`
-- 前端控制台：浏览器 F12 → Console
-- 数据库日志：MySQL 错误日志
+- 检查后端是否已正常启动
+- 检查访问端口是否为 `8081`
+- 检查 `springdoc` 是否被关闭
 
 ---
 
-**项目完成时间：** 2026-03-26  
-**最后更新：** 2026-03-26 19:38 GMT+8
+## 14. 结论
+
+Tails 培训机构学员管理系统已形成较完整的业务体系与技术体系。项目不仅覆盖培训机构后台管理需求，也通过微信小程序实现了学生端移动化使用场景。近期新增的学习站进度追踪能力进一步补全了学习业务闭环，使系统在业务深度、功能完整度和答辩展示效果上都有明显提升。
+
+从毕业设计角度来看，本项目已经具备较强的完整性、可展示性和扩展性，适合作为毕业设计项目说明、答辩展示材料和阶段性交付文档使用。

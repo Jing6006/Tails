@@ -3,13 +3,55 @@
     <view class="hero-label">论坛</view>
     <view class="hero-title">交流社区</view>
     <view class="hero-desc">浏览推荐内容、参与讨论，也可以随时发帖分享。</view>
+    <view class="hero-meta">
+      <view class="hero-meta-item">{{forumStats.activeUsers}} 位同学正在参与</view>
+      <view class="hero-meta-item">{{forumStats.featuredPostCount}} 篇精选内容</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-header">
+      <view class="section-title">社区概览</view>
+      <view class="section-extra">{{forumStats.categoryCount}} 个分类</view>
+    </view>
+    <view class="overview-grid">
+      <view class="card overview-card primary">
+        <view class="overview-value">{{forumStats.totalPosts}}</view>
+        <view class="overview-label">社区帖子</view>
+      </view>
+      <view class="card overview-card accent">
+        <view class="overview-value">{{forumStats.totalComments}}</view>
+        <view class="overview-label">评论互动</view>
+      </view>
+      <view class="card overview-card success">
+        <view class="overview-value">{{forumStats.myPostCount}}</view>
+        <view class="overview-label">我的发帖</view>
+      </view>
+      <view class="card overview-card warn">
+        <view class="overview-value">{{forumStats.myReceivedLikeCount}}</view>
+        <view class="overview-label">收到点赞</view>
+      </view>
+    </view>
+    <view class="overview-tip">
+      本周已有 {{forumStats.activeUsers}} 位同学参与交流，你已发布 {{forumStats.myPostCount}} 篇帖子、发表 {{forumStats.myCommentCount}} 条评论。
+    </view>
+  </view>
+
+  <view wx:if="{{permissionHint}}" class="section">
+    <view class="card permission-card">
+      <view class="permission-title">当前互动状态</view>
+      <view class="permission-desc">{{permissionHint}}</view>
+    </view>
   </view>
 
   <view class="section">
     <view class="section-title">搜索帖子</view>
     <view class="card search-card">
       <input class="search-input" placeholder="输入关键词搜索帖子" value="{{keyword}}" bindinput="handleKeywordInput" confirm-type="search" bindconfirm="handleSearch" />
-      <view class="search-btn" bindtap="handleSearch">搜索</view>
+      <view class="search-actions">
+        <view class="search-btn" bindtap="handleSearch">搜索</view>
+        <view class="search-btn light" bindtap="handleClearSearch">清空</view>
+      </view>
     </view>
   </view>
 
@@ -26,13 +68,6 @@
     </scroll-view>
   </view>
 
-  <view wx:if="{{permissionHint}}" class="section">
-    <view class="card permission-card">
-      <view class="permission-title">当前互动状态</view>
-      <view class="permission-desc">{{permissionHint}}</view>
-    </view>
-  </view>
-
   <view class="section">
     <view class="section-header">
       <view class="section-title">社区内容</view>
@@ -40,8 +75,10 @@
     </view>
     <view class="feed-tabs">
       <view class="feed-tab {{feedMode === 'all' ? 'active' : ''}}" data-mode="all" bindtap="handleSelectFeedMode">全部</view>
+      <view class="feed-tab {{feedMode === 'hot' ? 'active' : ''}}" data-mode="hot" bindtap="handleSelectFeedMode">热门</view>
       <view class="feed-tab {{feedMode === 'essence' ? 'active' : ''}}" data-mode="essence" bindtap="handleSelectFeedMode">精华</view>
       <view class="feed-tab {{feedMode === 'latest' ? 'active' : ''}}" data-mode="latest" bindtap="handleSelectFeedMode">最新</view>
+      <view class="feed-tab {{feedMode === 'mine' ? 'active' : ''}}" data-mode="mine" bindtap="handleSelectFeedMode">我的</view>
     </view>
   </view>
 
@@ -71,8 +108,9 @@
                 </view>
                 <view class="post-tag-row">
                   <view class="category-tag">{{item.categoryName}}</view>
-                  <view wx:if="{{item.isTop}}" class="post-badge danger">顶</view>
-                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精</view>
+                  <view wx:if="{{item.isMine}}" class="post-badge mine">我的</view>
+                  <view wx:if="{{item.isTop}}" class="post-badge danger">置顶</view>
+                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精华</view>
                 </view>
               </view>
             </view>
@@ -88,8 +126,38 @@
               <view class="stat-text">浏览 {{item.viewCount}}</view>
               <view class="stat-text">评论 {{item.commentCount}}</view>
               <view class="stat-text">点赞 {{item.likeCount}}</view>
+              <view class="stat-text accent">热度 {{item.hotScore}}</view>
             </view>
             <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{feedMode === 'all' && hotPosts.length}}" class="section">
+      <view class="section-header">
+        <view class="section-title">热议榜</view>
+        <view class="section-extra">看大家都在聊什么</view>
+      </view>
+      <view class="hot-list">
+        <view class="card hot-post-card" wx:for="{{hotPosts}}" wx:key="id" data-id="{{item.id}}" bindtap="handleViewPost">
+          <view class="hot-rank">{{index + 1}}</view>
+          <view class="hot-main">
+            <view class="hot-title-row">
+              <view class="hot-title">{{item.title}}</view>
+              <view class="hot-score">热度 {{item.hotScore}}</view>
+            </view>
+            <view class="hot-meta">
+              <view class="hot-author">{{item.studentName}}</view>
+              <view class="hot-dot">·</view>
+              <view class="hot-category">{{item.categoryName}}</view>
+            </view>
+            <view class="hot-desc">{{item.previewContent}}</view>
+            <view class="post-stats-row">
+              <view class="stat-text">浏览 {{item.viewCount}}</view>
+              <view class="stat-text">评论 {{item.commentCount}}</view>
+              <view class="stat-text">点赞 {{item.likeCount}}</view>
+            </view>
           </view>
         </view>
       </view>
@@ -112,8 +180,10 @@
                 </view>
                 <view class="post-tag-row">
                   <view class="category-tag">{{item.categoryName}}</view>
-                  <view wx:if="{{item.isTop}}" class="post-badge danger">顶</view>
-                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精</view>
+                  <view wx:if="{{item.isMine}}" class="post-badge mine">我的</view>
+                  <view wx:if="{{item.isTop}}" class="post-badge danger">置顶</view>
+                  <view wx:if="{{item.isEssence}}" class="post-badge warn">精华</view>
+                  <view wx:if="{{item.hotLabel}}" class="post-badge success">{{item.hotLabel}}</view>
                 </view>
               </view>
             </view>
@@ -129,6 +199,7 @@
               <view class="stat-text">浏览 {{item.viewCount}}</view>
               <view class="stat-text">评论 {{item.commentCount}}</view>
               <view class="stat-text">点赞 {{item.likeCount}}</view>
+              <view class="stat-text accent">热度 {{item.hotScore}}</view>
             </view>
             <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
           </view>
@@ -158,7 +229,7 @@
 
       <view class="form-item">
         <view class="form-label">标题</view>
-        <input class="form-input" placeholder="请输入帖子标题" value="{{postForm.title}}" data-field="title" bindinput="handlePostFieldInput" />
+        <input class="form-input" placeholder="请输入帖子标题（50字内）" value="{{postForm.title}}" data-field="title" bindinput="handlePostFieldInput" />
       </view>
 
       <view class="form-item">
@@ -170,8 +241,11 @@
       </view>
 
       <view class="form-item">
-        <view class="form-label">内容</view>
-        <textarea class="form-textarea" placeholder="分享你的想法..." value="{{postForm.content}}" data-field="content" bindinput="handlePostFieldInput"></textarea>
+        <view class="section-header upload-header">
+          <view class="form-label">内容</view>
+          <view class="section-extra">{{postForm.content.length}} / 2000</view>
+        </view>
+        <textarea class="form-textarea" maxlength="2000" placeholder="分享你的经验、问题或学习感受..." value="{{postForm.content}}" data-field="content" bindinput="handlePostFieldInput"></textarea>
       </view>
 
       <view class="form-item">

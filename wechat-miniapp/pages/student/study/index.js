@@ -9,53 +9,17 @@ const {
 
 const app = getApp()
 const PAGE_SIZE = 10
-const MOCK_CATEGORIES = [
-  { id: "mock-1", name: "入门课程" },
-  { id: "mock-2", name: "实战训练" },
-  { id: "mock-3", name: "面试提升" }
-]
-const MOCK_VIDEOS = {
-  "mock-1": [
-    {
-      id: "mock-101",
-      title: "Java 基础快速回顾",
-      categoryName: "入门课程",
-      duration: 1320,
-      uploadTime: "演示数据"
-    },
-    {
-      id: "mock-102",
-      title: "Spring Boot 项目结构认识",
-      categoryName: "入门课程",
-      duration: 1680,
-      uploadTime: "演示数据"
-    }
-  ],
-  "mock-2": [
-    {
-      id: "mock-201",
-      title: "小程序前后端联调实战",
-      categoryName: "实战训练",
-      duration: 1860,
-      uploadTime: "演示数据"
-    },
-    {
-      id: "mock-202",
-      title: "接口鉴权问题排查",
-      categoryName: "实战训练",
-      duration: 1440,
-      uploadTime: "演示数据"
-    }
-  ],
-  "mock-3": [
-    {
-      id: "mock-301",
-      title: "常见 Java 面试题拆解",
-      categoryName: "面试提升",
-      duration: 1500,
-      uploadTime: "演示数据"
-    }
-  ]
+const LOGIN_EXPIRED_MESSAGE = "登录已失效，请重新登录后再进入学习站"
+
+function handleAuthExpired() {
+  wx.showToast({
+    title: LOGIN_EXPIRED_MESSAGE,
+    icon: "none"
+  })
+}
+
+function isUnauthorizedError(error) {
+  return Number(error?.statusCode) === 401
 }
 
 function normalizeCategory(item, fallbackId) {
@@ -93,10 +57,6 @@ function decorateVideo(item, fallbackId, currentCategoryName) {
   }
 }
 
-function buildMockVideos(categoryId) {
-  return (MOCK_VIDEOS[categoryId] || []).map((item, index) => decorateVideo(item, `${categoryId}-${index}`, item.categoryName))
-}
-
 function applyKeywordToVideos(videos, keyword) {
   const value = `${keyword || ""}`.trim().toLowerCase()
   if (!value) return videos
@@ -121,10 +81,7 @@ Page({
     loading: false,
     loadingMore: false,
     emptyTitle: "暂无学习内容",
-    emptyDesc: "当前分类暂时没有可学习的视频",
-    useMockData: false,
-    authExpired: false,
-    backendHint: ""
+    emptyDesc: "当前分类暂时没有可学习的视频"
   },
   onShow() {
     if (!this.ensureLogin()) return
@@ -136,7 +93,7 @@ Page({
     this.refreshVideoProgress()
   },
   ensureLogin() {
-    if (app.globalData.loginUser) return true
+    if (app.hasLoginSession()) return true
     wx.reLaunch({
       url: "/pages/login/index"
     })
@@ -156,34 +113,12 @@ Page({
       emptyDesc: hasKeyword && !videos.length ? "试试换个关键词，或继续上拉加载更多。" : "当前分类暂时没有可学习的视频"
     })
   },
-  fillMockData(message) {
-    const categories = MOCK_CATEGORIES
-    const activeCategoryId = categories[0].id
-    const allVideos = buildMockVideos(activeCategoryId)
-    this.setData({
-      useMockData: true,
-      authExpired: true,
-      backendHint: message || "当前后端鉴权未通过，先展示前端演示数据",
-      categories,
-      activeCategoryId,
-      currentCategoryName: categories[0].name,
-      page: 2,
-      total: allVideos.length,
-      loading: false,
-      loadingMore: false,
-      keyword: ""
-    })
-    this.syncDisplayVideos(allVideos, "")
-    wx.stopPullDownRefresh()
-  },
   async loadCategories() {
     this.setData({
       loading: true,
       loadingMore: false,
       emptyTitle: "正在加载学习内容",
-      emptyDesc: "请稍候...",
-      authExpired: false,
-      backendHint: ""
+      emptyDesc: "请稍候..."
     })
     try {
       const result = await request({
@@ -199,7 +134,6 @@ Page({
 
       if (!categories.length) {
         this.setData({
-          useMockData: false,
           categories: [],
           activeCategoryId: "",
           currentCategoryName: "",
@@ -216,7 +150,6 @@ Page({
       }
 
       this.setData({
-        useMockData: false,
         categories,
         activeCategoryId: categories[0].id,
         currentCategoryName: categories[0].name,
@@ -228,8 +161,17 @@ Page({
       })
       await this.loadVideos({ reset: true })
     } catch (error) {
-      if (error?.statusCode === 401) {
-        this.fillMockData("学习接口返回 401，可能是 token 未带上或已过期")
+      if (isUnauthorizedError(error)) {
+        this.setData({
+          loading: false,
+          loadingMore: false,
+          allVideos: [],
+          videos: [],
+          total: 0,
+          emptyTitle: "登录已失效",
+          emptyDesc: "请重新登录后查看学习内容"
+        })
+        handleAuthExpired()
         return
       }
       this.setData({
@@ -252,25 +194,12 @@ Page({
     }
   },
   async loadVideos({ reset = false } = {}) {
-    const { activeCategoryId, page, pageSize, allVideos, currentCategoryName, useMockData, keyword } = this.data
+    const { activeCategoryId, page, pageSize, allVideos, currentCategoryName, keyword } = this.data
     if (!activeCategoryId) {
       this.setData({
         loading: false,
         loadingMore: false
       })
-      return
-    }
-
-    if (useMockData) {
-      const nextVideos = buildMockVideos(activeCategoryId)
-      this.setData({
-        total: nextVideos.length,
-        page: 2,
-        loading: false,
-        loadingMore: false
-      })
-      this.syncDisplayVideos(nextVideos, keyword)
-      wx.stopPullDownRefresh()
       return
     }
 
@@ -314,8 +243,14 @@ Page({
       })
       this.syncDisplayVideos(nextAllVideos, keyword)
     } catch (error) {
-      if (error?.statusCode === 401) {
-        this.fillMockData("视频列表接口返回 401，已切换为演示内容")
+      if (isUnauthorizedError(error)) {
+        this.setData({
+          loading: false,
+          loadingMore: false,
+          emptyTitle: "登录已失效",
+          emptyDesc: "请重新登录后继续学习"
+        })
+        handleAuthExpired()
         return
       }
       if (reset) {
@@ -340,7 +275,6 @@ Page({
     }
   },
   hasMore() {
-    if (this.data.useMockData) return false
     return this.data.allVideos.length < this.data.total
   },
   handleCategoryTap(event) {
@@ -376,17 +310,8 @@ Page({
     if (categoryName) {
       query.push(`categoryName=${encodeURIComponent(categoryName)}`)
     }
-    if (this.data.useMockData) {
-      query.push("mock=1")
-    }
     wx.navigateTo({
       url: `/pages/student/study-play/index?${query.join("&")}`
-    })
-  },
-  handleRelogin() {
-    app.clearLoginUser()
-    wx.reLaunch({
-      url: "/pages/login/index"
     })
   },
   onPullDownRefresh() {
