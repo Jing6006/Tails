@@ -100,16 +100,19 @@ function normalizePostDetail(item = {}, currentUserId) {
   }
 }
 
-function normalizeComments(list) {
+function normalizeComments(list, currentUserId) {
   return (Array.isArray(list) ? list : []).map((item, index) => {
     const studentName = item.studentName || item.student_name || item.STUDENT_NAME || "同学"
+    const studentId = `${item.studentId || item.student_id || item.STUDENT_ID || ""}`
     return {
       id: `${item.id || item.ID || index}`,
       studentName,
+      studentId,
       avatarText: buildAvatarText(studentName),
       content: item.content || item.CONTENT || "",
       image: item.image || item.IMAGE || item.images || item.img || "",
-      createTime: formatCommentTime(item.createTime || item.create_time || item.CREATE_TIME || "")
+      createTime: formatCommentTime(item.createTime || item.create_time || item.CREATE_TIME || ""),
+      isMine: !!currentUserId && studentId === `${currentUserId}`
     }
   })
 }
@@ -186,6 +189,8 @@ Page({
     canComment: true,
     submitting: false,
     liking: false,
+    deletingPost: false,
+    deletingCommentId: "",
     uploadingCommentImage: false
   },
   onLoad(options) {
@@ -242,7 +247,7 @@ Page({
         })
       ])
 
-      const comments = isSuccess(commentResult) ? normalizeComments(commentResult.data || []) : []
+      const comments = isSuccess(commentResult) ? normalizeComments(commentResult.data || [], this.data.currentUserId) : []
       const post = isSuccess(postResult)
         ? {
             ...normalizePostDetail(postResult.data || {}, this.data.currentUserId),
@@ -403,77 +408,176 @@ Page({
       wx.showToast({ title: "请输入评论内容或上传图片", icon: "none" })
       return
     }
-    if (content.length > 500) {
-      wx.showToast({ title: "评论最多 500 个字", icon: "none" })
-      return
-    }
-    if (this.data.submitting || this.data.uploadingCommentImage) return
+    if (this.data.submitting || this.data.uploadingCommentImage || !this.data.postId) return
 
-    const loginUser = app.globalData.loginUser || {}
     this.setData({ submitting: true })
+
     try {
       const result = await request({
         url: "/mobile/forum/comments",
         method: "POST",
         data: {
           postId: Number(this.data.postId),
+          studentId: app.globalData.loginUser?.id,
           content,
-          image: this.data.commentImage,
-          studentId: loginUser.id,
-          studentName: loginUser.name || loginUser.username || "同学"
-        }
+          image: this.data.commentImage || undefined
+        },
+        silentError: true
       })
+
       if (!isSuccess(result)) {
-        wx.showToast({ title: result?.msg || "评论失败", icon: "none" })
-        return
+        throw new Error(result?.msg || "评论失败")
       }
-      wx.showToast({ title: "评论成功", icon: "success" })
+
+      wx.showToast({
+        title: "评论成功",
+        icon: "success"
+      })
+
       this.setData({
         commentInput: "",
         commentImage: "",
         replyTarget: ""
       })
-      await this.loadDetail()
-      this.handleScrollToComments()
+      this.loadDetail()
     } catch (error) {
+      wx.showToast({
+        title: error?.message || "评论失败",
+        icon: "none"
+      })
     } finally {
       this.setData({ submitting: false })
     }
   },
   async handleLike() {
-    if (this.data.liking || !this.data.post) return
-    const loginUser = app.globalData.loginUser || {}
-    const previousPost = { ...this.data.post }
-    const nextLiked = !previousPost.isLiked
+    if (!this.data.post || this.data.liking) return
 
-    this.setData({
-      liking: true,
-      post: {
-        ...previousPost,
-        isLiked: nextLiked,
-        likeCount: Math.max(0, previousPost.likeCount + (nextLiked ? 1 : -1))
-      }
-    })
+    this.setData({ liking: true })
 
     try {
       const result = await request({
-        url: "/mobile/forum/like",
+        url: "/mobile/forum/posts/like",
         method: "POST",
         data: {
-          postId: Number(this.data.postId),
-          studentId: loginUser.id
+          postId: Number(this.data.post.id),
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "点赞失败")
+      }
+
+      const nextLiked = !this.data.post.isLiked
+      const nextLikeCount = Math.max(0, normalizeNumber(this.data.post.likeCount) + (nextLiked ? 1 : -1))
+      this.setData({
+        post: {
+          ...this.data.post,
+          isLiked: nextLiked,
+          likeCount: nextLikeCount
         }
       })
-      if (!isSuccess(result)) {
-        this.setData({ post: previousPost })
-        wx.showToast({ title: result?.msg || "操作失败", icon: "none" })
-        return
-      }
-      this.loadDetail()
     } catch (error) {
-      this.setData({ post: previousPost })
+      wx.showToast({
+        title: error?.message || "点赞失败",
+        icon: "none"
+      })
     } finally {
       this.setData({ liking: false })
+    }
+  },
+  async handleDeletePost() {
+    if (!this.data.post?.id || this.data.deletingPost) return
+
+    const confirmed = await new Promise((resolve) => {
+      wx.showModal({
+        title: "删除帖子",
+        content: "删除后不可恢复，确认删除这篇帖子吗？",
+        success: (res) => resolve(!!res.confirm),
+        fail: () => resolve(false)
+      })
+    })
+
+    if (!confirmed) return
+
+    this.setData({ deletingPost: true })
+    wx.showLoading({ title: "删除中", mask: true })
+
+    try {
+      const result = await request({
+        url: `/mobile/forum/posts/${this.data.post.id}`,
+        method: "DELETE",
+        data: {
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "删除失败")
+      }
+      wx.showToast({ title: "删除成功", icon: "success" })
+      setTimeout(() => {
+        wx.navigateBack()
+      }, 500)
+    } catch (error) {
+      wx.showToast({
+        title: error?.message || "删除失败",
+        icon: "none"
+      })
+    } finally {
+      wx.hideLoading()
+      this.setData({ deletingPost: false })
+    }
+  },
+  async handleDeleteComment(event) {
+    const commentId = `${event.currentTarget.dataset.id || ""}`
+    if (!commentId || this.data.deletingCommentId) return
+
+    const confirmed = await new Promise((resolve) => {
+      wx.showModal({
+        title: "删除评论",
+        content: "删除后不可恢复，确认删除这条评论吗？",
+        success: (res) => resolve(!!res.confirm),
+        fail: () => resolve(false)
+      })
+    })
+
+    if (!confirmed) return
+
+    this.setData({ deletingCommentId: commentId })
+    wx.showLoading({ title: "删除中", mask: true })
+
+    try {
+      const result = await request({
+        url: `/mobile/forum/comments/${commentId}`,
+        method: "DELETE",
+        data: {
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "删除失败")
+      }
+      this.setData({
+        comments: this.data.comments.filter((item) => `${item.id}` !== commentId),
+        post: this.data.post
+          ? {
+              ...this.data.post,
+              commentCount: Math.max(0, normalizeNumber(this.data.post.commentCount) - 1)
+            }
+          : this.data.post
+      })
+      wx.showToast({ title: "删除成功", icon: "success" })
+    } catch (error) {
+      wx.showToast({
+        title: error?.message || "删除失败",
+        icon: "none"
+      })
+    } finally {
+      wx.hideLoading()
+      this.setData({ deletingCommentId: "" })
     }
   }
 })

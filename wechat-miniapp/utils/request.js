@@ -30,22 +30,41 @@ function handleUnauthorized() {
 }
 
 function buildRequestError(res, result) {
+  const fallbackMessage =
+    result?.msg ||
+    result?.message ||
+    result?.error ||
+    (typeof result === "string" ? result : "请求失败")
+
   return {
     statusCode: res.statusCode,
     data: result,
-    msg: result?.msg || "请求失败"
+    msg: fallbackMessage
   }
+}
+
+function appendQuery(url, data = {}) {
+  const query = Object.entries(data)
+    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join("&")
+
+  if (!query) return url
+  return `${url}${url.includes("?") ? "&" : "?"}${query}`
 }
 
 function request(options) {
   const { url, method = "GET", data = {}, header = {}, silentError = false } = options
   const token = app.globalData.token || ""
+  const normalizedMethod = `${method || "GET"}`.toUpperCase()
+  const requestUrl = normalizedMethod === "DELETE" ? appendQuery(url, data) : url
+  const requestData = normalizedMethod === "DELETE" ? {} : data
 
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${getBaseUrl()}${url}`,
-      method,
-      data,
+      url: `${getBaseUrl()}${requestUrl}`,
+      method: normalizedMethod,
+      data: requestData,
       timeout: 10000,
       header: {
         "content-type": "application/json",
@@ -55,6 +74,17 @@ function request(options) {
       success(res) {
         const result = res.data
         if (res.statusCode >= 200 && res.statusCode < 300) {
+          if (result && typeof result === "object" && "code" in result && result.code !== 1 && result.code !== 200) {
+            const error = buildRequestError(res, result)
+            if (!silentError) {
+              wx.showToast({
+                title: error.msg,
+                icon: "none"
+              })
+            }
+            reject(error)
+            return
+          }
           resolve(result)
           return
         }
@@ -64,8 +94,9 @@ function request(options) {
           return
         }
         if (!silentError) {
+          const error = buildRequestError(res, result)
           wx.showToast({
-            title: result?.msg || "请求失败",
+            title: error.msg,
             icon: "none"
           })
         }
@@ -107,6 +138,17 @@ function uploadFile(options) {
           }
         }
         if (res.statusCode >= 200 && res.statusCode < 300) {
+          if (result && typeof result === "object" && "code" in result && result.code !== 1 && result.code !== 200) {
+            const error = buildRequestError(res, result)
+            if (!silentError) {
+              wx.showToast({
+                title: error.msg,
+                icon: "none"
+              })
+            }
+            reject(error)
+            return
+          }
           resolve(result)
           return
         }
@@ -116,8 +158,9 @@ function uploadFile(options) {
           return
         }
         if (!silentError) {
+          const error = buildRequestError(res, result)
           wx.showToast({
-            title: result?.msg || "上传失败",
+            title: error.msg,
             icon: "none"
           })
         }

@@ -40,6 +40,11 @@ function formatPostTime(value) {
   return text ? text.slice(5, 16) : ""
 }
 
+function formatCommentTime(value) {
+  const text = `${value || ""}`.replace("T", " ").replace(/\.\d+$/, "").trim()
+  return text ? text.slice(5, 16) : ""
+}
+
 function calculateHotScore({ likeCount, commentCount, viewCount, isTop, isEssence, sortTime }) {
   const now = Date.now()
   const freshnessHours = sortTime ? Math.max(0, (now - sortTime) / 36e5) : 0
@@ -100,6 +105,12 @@ function buildEmptyState(feedMode, keyword, selectedCategory) {
 
 function sortPostsByLatest(list) {
   return [...list].sort((left, right) => {
+    if (normalizeNumber(right.isTop) !== normalizeNumber(left.isTop)) {
+      return normalizeNumber(right.isTop) - normalizeNumber(left.isTop)
+    }
+    if (normalizeNumber(right.isEssence) !== normalizeNumber(left.isEssence)) {
+      return normalizeNumber(right.isEssence) - normalizeNumber(left.isEssence)
+    }
     if ((right.sortTime || 0) !== (left.sortTime || 0)) {
       return (right.sortTime || 0) - (left.sortTime || 0)
     }
@@ -231,6 +242,16 @@ function normalizePosts(list, currentUserId) {
   })
 }
 
+function normalizeMyComments(list, postMap = {}) {
+  return (Array.isArray(list) ? list : []).map((item, index) => ({
+    id: `${item.id || item.ID || index}`,
+    postId: `${item.postId || item.post_id || item.topicId || item.topic_id || ""}`,
+    postTitle: item.postTitle || item.post_title || postMap[`${item.postId || item.post_id || item.topicId || item.topic_id || ""}`]?.title || "帖子评论",
+    previewContent: buildContentPreview(item.content || item.CONTENT || ""),
+    createTime: formatCommentTime(item.createTime || item.create_time || item.CREATE_TIME || "")
+  }))
+}
+
 function buildPostRequestData(selectedCategory, keyword) {
   const loginUser = app.globalData.loginUser || {}
   return {
@@ -278,6 +299,11 @@ Page({
     canComment: true,
     permissionHint: "",
     loading: false,
+    myForumVisible: false,
+    myPosts: [],
+    myComments: [],
+    deletingPostId: "",
+    deletingCommentId: "",
     postFormVisible: false,
     postForm: {
       title: "",
@@ -305,6 +331,10 @@ Page({
       this.loadStats(),
       this.loadPosts()
     ])
+
+    if (this.data.myForumVisible) {
+      this.loadMyForumData()
+    }
   },
   ensureLogin() {
     if (app.globalData.loginUser) return true
@@ -316,6 +346,7 @@ Page({
     this.setData({
       allPosts: nextAllPosts,
       feedMode: nextFeedMode,
+      myPosts: sortPostsByLatest(nextAllPosts.filter((item) => item.isMine)),
       ...nextState
     })
   },
@@ -409,6 +440,51 @@ Page({
       wx.stopPullDownRefresh()
     }
   },
+  async loadMyForumData() {
+    const studentId = app.globalData.loginUser?.id
+    if (!studentId) return
+
+    try {
+      const [postResult, commentResult] = await Promise.all([
+        request({
+          url: "/mobile/forum/mine/posts",
+          data: {
+            studentId,
+            page: 1,
+            pageSize: 100
+          },
+          silentError: true
+        }),
+        request({
+          url: "/mobile/forum/mine/comments",
+          data: {
+            studentId,
+            page: 1,
+            pageSize: 100
+          },
+          silentError: true
+        })
+      ])
+
+      const myPosts = isSuccess(postResult)
+        ? normalizePosts(postResult.data || [], this.data.currentUserId)
+        : sortPostsByLatest(this.data.allPosts.filter((item) => item.isMine))
+      const postMap = myPosts.reduce((accumulator, item) => {
+        accumulator[item.id] = item
+        return accumulator
+      }, {})
+
+      this.setData({
+        myPosts: sortPostsByLatest(myPosts),
+        myComments: isSuccess(commentResult) ? normalizeMyComments(commentResult.data || [], postMap) : []
+      })
+    } catch (error) {
+      this.setData({
+        myPosts: sortPostsByLatest(this.data.allPosts.filter((item) => item.isMine)),
+        myComments: []
+      })
+    }
+  },
   handleKeywordInput(event) {
     this.setData({ keyword: event.detail.value || "" })
   },
@@ -416,168 +492,240 @@ Page({
     this.loadPosts()
   },
   handleClearSearch() {
-    if (!this.data.keyword && !this.data.selectedCategory) return
-    this.setData({
-      keyword: "",
-      selectedCategory: ""
-    })
+    this.setData({ keyword: "" })
     this.loadPosts()
   },
   handleSelectCategory(event) {
-    const { id } = event.currentTarget.dataset
-    this.setData({
-      selectedCategory: `${id || ""}` === `${this.data.selectedCategory}` ? "" : `${id || ""}`
-    })
+    const categoryId = `${event.currentTarget.dataset.id || ""}`
+    this.setData({ selectedCategory: categoryId })
     this.loadPosts()
   },
   handleSelectFeedMode(event) {
-    const { mode } = event.currentTarget.dataset
-    if (!mode || mode === this.data.feedMode) return
+    const mode = `${event.currentTarget.dataset.mode || "all"}`
     this.syncPostSections(this.data.allPosts, mode)
   },
   handleViewPost(event) {
-    const { id } = event.currentTarget.dataset
+    const id = `${event.currentTarget.dataset.id || ""}`
     if (!id) return
     wx.navigateTo({
       url: `/pages/student/forum-detail/index?id=${id}`
+    })
+  },
+  handleViewMyCommentPost(event) {
+    const postId = `${event.currentTarget.dataset.postId || ""}`
+    if (!postId) return
+    this.handleCloseMyForum()
+    wx.navigateTo({
+      url: `/pages/student/forum-detail/index?id=${postId}`
     })
   },
   async handleLikePost(event) {
     const postId = `${event.currentTarget.dataset.id || ""}`
     if (!postId) return
 
-    const currentPost = this.data.allPosts.find((item) => `${item.id}` === postId)
-    if (!currentPost || currentPost.liking) return
+    const target = this.data.allPosts.find((item) => `${item.id}` === postId)
+    if (!target || target.liking) return
 
-    const loginUser = app.globalData.loginUser || {}
-    const nextLiked = !currentPost.isLiked
-    const nextLikeCount = Math.max(0, currentPost.likeCount + (nextLiked ? 1 : -1))
-    const shouldUpdateMineLikes = currentPost.isMine
-    const previousMineLikes = this.data.forumStats.myReceivedLikeCount
-
-    this.updatePostItem(postId, (post) => ({
-      ...post,
-      liking: true,
-      isLiked: nextLiked,
-      likeCount: nextLikeCount
-    }))
-
-    if (shouldUpdateMineLikes) {
-      this.setData({
-        "forumStats.myReceivedLikeCount": Math.max(0, previousMineLikes + (nextLiked ? 1 : -1))
-      })
-    }
+    this.updatePostItem(postId, (item) => ({ ...item, liking: true }))
 
     try {
       const result = await request({
-        url: "/mobile/forum/like",
+        url: "/mobile/forum/posts/like",
         method: "POST",
         data: {
           postId: Number(postId),
-          studentId: loginUser.id
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "点赞失败")
+      }
+
+      this.updatePostItem(postId, (item) => {
+        const nextLiked = !item.isLiked
+        const nextLikeCount = Math.max(0, normalizeNumber(item.likeCount) + (nextLiked ? 1 : -1))
+        const nextHotScore = calculateHotScore({
+          likeCount: nextLikeCount,
+          commentCount: item.commentCount,
+          viewCount: item.viewCount,
+          isTop: item.isTop,
+          isEssence: item.isEssence,
+          sortTime: item.sortTime
+        })
+        return {
+          ...item,
+          isLiked: nextLiked,
+          likeCount: nextLikeCount,
+          hotScore: nextHotScore,
+          hotLabel: nextHotScore >= 60 ? "热议中" : (nextHotScore >= 35 ? "讨论中" : ""),
+          liking: false
         }
       })
-      if (!isSuccess(result)) {
-        this.updatePostItem(postId, (post) => ({
-          ...post,
-          liking: false,
-          isLiked: currentPost.isLiked,
-          likeCount: currentPost.likeCount
-        }))
-        if (shouldUpdateMineLikes) {
-          this.setData({ "forumStats.myReceivedLikeCount": previousMineLikes })
-        }
-        wx.showToast({ title: result?.msg || "操作失败", icon: "none" })
-        return
-      }
-      this.updatePostItem(postId, (post) => ({
-        ...post,
-        liking: false
-      }))
     } catch (error) {
-      this.updatePostItem(postId, (post) => ({
-        ...post,
-        liking: false,
-        isLiked: currentPost.isLiked,
-        likeCount: currentPost.likeCount
-      }))
-      if (shouldUpdateMineLikes) {
-        this.setData({ "forumStats.myReceivedLikeCount": previousMineLikes })
+      this.updatePostItem(postId, (item) => ({ ...item, liking: false }))
+      wx.showToast({
+        title: error?.message || "点赞失败",
+        icon: "none"
+      })
+    }
+  },
+  handleOpenMyForum() {
+    this.setData({ myForumVisible: true })
+    this.loadMyForumData()
+  },
+  handleCloseMyForum() {
+    this.setData({ myForumVisible: false })
+  },
+  async handleDeletePost(event) {
+    const postId = `${event.currentTarget.dataset.id || ""}`
+    if (!postId || this.data.deletingPostId) return
+
+    const confirmed = await new Promise((resolve) => {
+      wx.showModal({
+        title: "删除帖子",
+        content: "删除后不可恢复，确认删除这篇帖子吗？",
+        success: (res) => resolve(!!res.confirm),
+        fail: () => resolve(false)
+      })
+    })
+
+    if (!confirmed) return
+
+    this.setData({ deletingPostId: postId })
+    wx.showLoading({ title: "删除中", mask: true })
+
+    try {
+      const result = await request({
+        url: `/mobile/forum/posts/${postId}`,
+        method: "DELETE",
+        data: {
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "删除失败")
       }
+
+      const nextPosts = this.data.allPosts.filter((item) => `${item.id}` !== postId)
+      this.syncPostSections(nextPosts)
+      this.setData({
+        myComments: this.data.myComments.filter((item) => `${item.postId}` !== postId)
+      })
+      wx.showToast({ title: "删除成功", icon: "success" })
+    } catch (error) {
+      wx.showToast({
+        title: error?.message || "删除失败",
+        icon: "none"
+      })
+    } finally {
+      wx.hideLoading()
+      this.setData({ deletingPostId: "" })
+    }
+  },
+  async handleDeleteComment(event) {
+    const commentId = `${event.currentTarget.dataset.id || ""}`
+    if (!commentId || this.data.deletingCommentId) return
+
+    const confirmed = await new Promise((resolve) => {
+      wx.showModal({
+        title: "删除评论",
+        content: "删除后不可恢复，确认删除这条评论吗？",
+        success: (res) => resolve(!!res.confirm),
+        fail: () => resolve(false)
+      })
+    })
+
+    if (!confirmed) return
+
+    this.setData({ deletingCommentId: commentId })
+    wx.showLoading({ title: "删除中", mask: true })
+
+    try {
+      const result = await request({
+        url: `/mobile/forum/comments/${commentId}`,
+        method: "DELETE",
+        data: {
+          studentId: app.globalData.loginUser?.id
+        },
+        silentError: true
+      })
+      if (!isSuccess(result)) {
+        throw new Error(result?.msg || "删除失败")
+      }
+      this.setData({
+        myComments: this.data.myComments.filter((item) => `${item.id}` !== commentId)
+      })
+      wx.showToast({ title: "删除成功", icon: "success" })
+    } catch (error) {
+      wx.showToast({
+        title: error?.message || "删除失败",
+        icon: "none"
+      })
+    } finally {
+      wx.hideLoading()
+      this.setData({ deletingCommentId: "" })
     }
   },
   handleOpenPostForm() {
     if (!this.data.canPost) {
-      wx.showToast({
-        title: "当前账号暂无发帖权限",
-        icon: "none"
-      })
+      wx.showToast({ title: "当前账号暂无发帖权限", icon: "none" })
       return
-    }
-    if (!this.data.categories.length) {
-      this.loadCategories()
     }
     this.setData({ postFormVisible: true })
   },
   handleClosePostForm() {
-    this.setData({ postFormVisible: false })
+    if (this.data.publishing || this.data.uploadingPostImages) return
+    this.setData({
+      postFormVisible: false,
+      postForm: {
+        title: "",
+        content: "",
+        categoryId: "",
+        images: []
+      }
+    })
   },
   handleStopPropagation() {
   },
-  handleSelectPublishCategory(event) {
-    const { id } = event.currentTarget.dataset
-    this.setData({
-      "postForm.categoryId": `${id || ""}`
-    })
-  },
   handlePostFieldInput(event) {
-    const { field } = event.currentTarget.dataset
+    const field = `${event.currentTarget.dataset.field || ""}`
+    if (!field) return
+    const value = event.detail.value || ""
     this.setData({
-      [`postForm.${field}`]: event.detail.value || ""
+      [`postForm.${field}`]: value
     })
   },
-  handlePreviewSelectedPostImage(event) {
-    const { current } = event.currentTarget.dataset
-    const urls = this.data.postForm.images || []
-    if (!current || !urls.length) return
-    wx.previewImage({ current, urls })
-  },
-  handleRemovePostImage(event) {
-    const index = Number(event.currentTarget.dataset.index)
-    if (Number.isNaN(index)) return
-    const nextImages = [...this.data.postForm.images]
-    nextImages.splice(index, 1)
+  handleSelectPublishCategory(event) {
+    const categoryId = `${event.currentTarget.dataset.id || ""}`
     this.setData({
-      "postForm.images": nextImages
+      "postForm.categoryId": categoryId
     })
   },
   handleChoosePostImages() {
-    if (!this.data.canPost) {
-      wx.showToast({ title: "当前账号暂无发帖权限", icon: "none" })
-      return
-    }
     if (this.data.uploadingPostImages) return
-
-    const remainCount = 9 - this.data.postForm.images.length
+    const remainCount = 6 - this.data.postForm.images.length
     if (remainCount <= 0) {
-      wx.showToast({ title: "最多上传 9 张图片", icon: "none" })
+      wx.showToast({ title: "最多上传 6 张图片", icon: "none" })
       return
     }
 
     wx.chooseMedia({
-      count: Math.min(remainCount, 9),
+      count: remainCount,
       mediaType: ["image"],
       sizeType: ["compressed"],
       sourceType: ["album", "camera"],
       success: async (res) => {
-        const tempFiles = res.tempFiles || []
+        const tempFiles = Array.isArray(res.tempFiles) ? res.tempFiles : []
         if (!tempFiles.length) return
         this.setData({ uploadingPostImages: true })
         wx.showLoading({ title: "上传中", mask: true })
         try {
           const imageUrls = await uploadImages(tempFiles)
           this.setData({
-            "postForm.images": [...this.data.postForm.images, ...imageUrls]
+            "postForm.images": [...this.data.postForm.images, ...imageUrls].slice(0, 6)
           })
         } catch (error) {
           wx.showToast({
@@ -591,69 +739,76 @@ Page({
       }
     })
   },
-  async handlePublish() {
-    const { title, content, categoryId, images } = this.data.postForm
-    const cleanTitle = `${title || ""}`.trim()
-    const cleanContent = `${content || ""}`.trim()
-
-    if (!cleanTitle || !cleanContent || !categoryId) {
-      wx.showToast({
-        title: "请填写完整帖子信息",
-        icon: "none"
-      })
-      return
-    }
-    if (cleanTitle.length > 50) {
-      wx.showToast({ title: "标题最多 50 个字", icon: "none" })
-      return
-    }
-    if (cleanContent.length > 2000) {
-      wx.showToast({ title: "正文最多 2000 个字", icon: "none" })
+  handleRemovePostImage(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    if (Number.isNaN(index)) return
+    const nextImages = [...this.data.postForm.images]
+    nextImages.splice(index, 1)
+    this.setData({
+      "postForm.images": nextImages
+    })
+  },
+  async handleSubmitPost() {
+    if (!this.data.canPost) {
+      wx.showToast({ title: "当前账号暂无发帖权限", icon: "none" })
       return
     }
     if (this.data.publishing || this.data.uploadingPostImages) return
 
-    const loginUser = app.globalData.loginUser || {}
+    const title = `${this.data.postForm.title || ""}`.trim()
+    const content = `${this.data.postForm.content || ""}`.trim()
+    const categoryId = `${this.data.postForm.categoryId || ""}`
+
+    if (!title) {
+      wx.showToast({ title: "请输入帖子标题", icon: "none" })
+      return
+    }
+    if (!content) {
+      wx.showToast({ title: "请输入帖子内容", icon: "none" })
+      return
+    }
+    if (!categoryId) {
+      wx.showToast({ title: "请选择帖子分类", icon: "none" })
+      return
+    }
+
     this.setData({ publishing: true })
+    wx.showLoading({ title: "发布中", mask: true })
+
     try {
       const result = await request({
         url: "/mobile/forum/posts",
         method: "POST",
         data: {
-          title: cleanTitle,
-          content: cleanContent,
+          title,
+          content,
           categoryId: Number(categoryId),
-          images: (images || []).join(","),
-          studentId: loginUser.id,
-          studentName: loginUser.name || loginUser.username || "同学"
-        }
+          studentId: app.globalData.loginUser?.id,
+          images: this.data.postForm.images.join(",")
+        },
+        silentError: true
       })
+
       if (!isSuccess(result)) {
-        wx.showToast({
-          title: result?.msg || "发布失败",
-          icon: "none"
-        })
-        return
+        throw new Error(result?.msg || "发布失败")
       }
 
-      wx.showToast({ title: "发布成功", icon: "success" })
-      this.setData({
-        postFormVisible: false,
-        postForm: {
-          title: "",
-          content: "",
-          categoryId: "",
-          images: []
-        }
+      wx.showToast({
+        title: "发布成功",
+        icon: "success"
       })
-
+      this.handleClosePostForm()
       await Promise.all([
         this.loadStats(),
         this.loadPosts()
       ])
-      this.syncPostSections(this.data.allPosts, "mine")
     } catch (error) {
+      wx.showToast({
+        title: error?.message || "发布失败",
+        icon: "none"
+      })
     } finally {
+      wx.hideLoading()
       this.setData({ publishing: false })
     }
   },

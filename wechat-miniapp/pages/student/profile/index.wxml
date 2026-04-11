@@ -17,19 +17,9 @@
   </view>
 
   <view class="section">
-    <view class="section-title">考勤规则与统计</view>
+    <view class="section-title">月度签到与请假缩略</view>
     <view class="card stats-card">
-      <view class="rule-row">
-        <view class="rule-item">
-          <view class="rule-label">规定上班</view>
-          <view class="rule-value">{{workStartTime}}</view>
-        </view>
-        <view class="rule-item">
-          <view class="rule-label">规定下班</view>
-          <view class="rule-value">{{workEndTime}}</view>
-        </view>
-      </view>
-      <view class="stat-row">
+      <view class="stat-row summary-row">
         <view class="stat-item">
           <view class="stat-value">{{checkCount}}</view>
           <view class="stat-label">本月打卡</view>
@@ -39,16 +29,20 @@
           <view class="stat-label">本月缺勤</view>
         </view>
         <view class="stat-item">
-          <view class="stat-value">{{performanceScore}}</view>
-          <view class="stat-label">当前绩效分</view>
+          <view class="stat-value">{{leaveRecords.length}}</view>
+          <view class="stat-label">请假次数</view>
         </view>
       </view>
+      <view class="summary-hint">可下方展开查看月度签到明细和请假记录详情</view>
     </view>
   </view>
 
   <view wx:if="{{monthlyStats.length}}" class="section">
-    <view class="section-title">月度签到明细</view>
-    <view class="detail-list">
+    <view class="section-toggle" bindtap="toggleMonthlyStats">
+      <view class="section-title">月度签到明细</view>
+      <view class="section-toggle-icon">{{monthlyStatsCollapsed ? '展开' : '收起'}}</view>
+    </view>
+    <view wx:if="{{!monthlyStatsCollapsed}}" class="detail-list">
       <view class="card detail-item" wx:for="{{monthlyStats}}" wx:key="id">
         <view class="detail-date">{{item.date}}</view>
         <view class="detail-meta">签到 {{item.checkIn}} · 签退 {{item.checkOut}}</view>
@@ -58,8 +52,11 @@
   </view>
 
   <view wx:if="{{leaveRecords.length}}" class="section">
-    <view class="section-title">请假记录</view>
-    <view class="detail-list">
+    <view class="section-toggle" bindtap="toggleLeaveRecords">
+      <view class="section-title">请假记录</view>
+      <view class="section-toggle-icon">{{leaveRecordsCollapsed ? '展开' : '收起'}}</view>
+    </view>
+    <view wx:if="{{!leaveRecordsCollapsed}}" class="detail-list">
       <view class="card detail-item" wx:for="{{leaveRecords}}" wx:key="id">
         <view class="detail-date">{{item.periodText}}</view>
         <view class="detail-meta">{{item.reason}}</view>

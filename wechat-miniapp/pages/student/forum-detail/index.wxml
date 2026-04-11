@@ -14,6 +14,7 @@
             <view class="category-tag">{{post.categoryName}}</view>
             <view wx:if="{{post.isTop}}" class="post-badge danger">置顶</view>
             <view wx:if="{{post.isEssence}}" class="post-badge warn">精华</view>
+            <view wx:if="{{post.isMine}}" class="post-badge mine">我的</view>
           </view>
         </view>
       </view>
@@ -28,6 +29,10 @@
       <view class="post-stats-bar">
         <view class="post-time">{{post.createTime || '刚刚发布'}}</view>
         <view class="post-stats-text">浏览 {{post.viewCount}} · 评论 {{post.commentCount}} · 点赞 {{post.likeCount}}</view>
+      </view>
+
+      <view wx:if="{{post.isMine}}" class="post-owner-actions">
+        <view class="detail-delete-btn" bindtap="handleDeletePost">删除帖子</view>
       </view>
     </view>
 
@@ -48,6 +53,9 @@
               </view>
               <view wx:if="{{item.content}}" class="comment-content">{{item.content}}</view>
               <image wx:if="{{item.image}}" class="comment-image" src="{{item.image}}" mode="aspectFill" data-current="{{item.image}}" data-urls="{{item.image}}" bindtap="handlePreviewImage" />
+              <view wx:if="{{item.isMine}}" class="comment-actions">
+                <view class="detail-delete-btn small" data-id="{{item.id}}" bindtap="handleDeleteComment">删除评论</view>
+              </view>
             </view>
           </view>
         </view>
@@ -72,7 +80,7 @@
     <view class="action-pill" bindtap="handleScrollToComments">评论区 {{comments.length}}</view>
   </view>
 
-  <view wx:if="{{canComment}}" class="compose-panel">
+  <view wx:if="{{canComment}}" class="compose-panel" id="composePanel">
     <view class="compose-row">
       <input class="compose-input" placeholder="写下你的想法..." value="{{commentInput}}" bindinput="handleCommentInput" confirm-type="send" bindconfirm="handleSubmitComment" />
       <view class="compose-tool" bindtap="handleChooseCommentImage">{{uploadingCommentImage ? '上传中' : '图片'}}</view>

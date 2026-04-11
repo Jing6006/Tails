@@ -108,6 +108,10 @@
   background: #e6a23c;
 }
 
+.post-badge.mine {
+  background: #16a34a;
+}
+
 .post-title {
   margin-top: 24rpx;
   font-size: 36rpx;
@@ -147,6 +151,11 @@
   margin-top: 10rpx;
   color: #606266;
   font-size: 24rpx;
+}
+
+.post-owner-actions,
+.comment-actions {
+  margin-top: 18rpx;
 }
 
 .comment-list {
@@ -250,7 +259,8 @@
 }
 
 .compose-tool,
-.compose-send {
+.compose-send,
+.detail-delete-btn {
   min-width: 96rpx;
   height: 72rpx;
   padding: 0 24rpx;
@@ -275,6 +285,18 @@
 
 .compose-send.disabled {
   opacity: 0.72;
+}
+
+.detail-delete-btn {
+  background: #fff1f0;
+  color: #f56c6c;
+}
+
+.detail-delete-btn.small {
+  min-width: 88rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  font-size: 22rpx;
 }
 
 .compose-image-row {

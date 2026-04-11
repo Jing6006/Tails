@@ -67,19 +67,16 @@
   text-align: right;
 }
 
-.rule-row,
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16rpx;
 }
 
-.stat-row {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 20rpx;
+.summary-row {
+  margin-top: 0;
 }
 
-.rule-item,
 .stat-item {
   padding: 24rpx;
   border-radius: 20rpx;
@@ -87,13 +84,11 @@
   text-align: center;
 }
 
-.rule-label,
 .stat-label {
   color: #909399;
   font-size: 24rpx;
 }
 
-.rule-value,
 .stat-value {
   margin-top: 12rpx;
   color: #303133;
@@ -104,6 +99,24 @@
 .stat-value.danger,
 .detail-status.danger {
   color: #f56c6c;
+}
+
+.summary-hint {
+  margin-top: 20rpx;
+  color: #909399;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-toggle-icon {
+  color: #2f7cf6;
+  font-size: 24rpx;
 }
 
 .detail-list {

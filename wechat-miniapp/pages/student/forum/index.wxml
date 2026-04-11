@@ -1,42 +1,4 @@
 <view class="container forum-page">
-  <view class="hero-card card">
-    <view class="hero-label">论坛</view>
-    <view class="hero-title">交流社区</view>
-    <view class="hero-desc">浏览推荐内容、参与讨论，也可以随时发帖分享。</view>
-    <view class="hero-meta">
-      <view class="hero-meta-item">{{forumStats.activeUsers}} 位同学正在参与</view>
-      <view class="hero-meta-item">{{forumStats.featuredPostCount}} 篇精选内容</view>
-    </view>
-  </view>
-
-  <view class="section">
-    <view class="section-header">
-      <view class="section-title">社区概览</view>
-      <view class="section-extra">{{forumStats.categoryCount}} 个分类</view>
-    </view>
-    <view class="overview-grid">
-      <view class="card overview-card primary">
-        <view class="overview-value">{{forumStats.totalPosts}}</view>
-        <view class="overview-label">社区帖子</view>
-      </view>
-      <view class="card overview-card accent">
-        <view class="overview-value">{{forumStats.totalComments}}</view>
-        <view class="overview-label">评论互动</view>
-      </view>
-      <view class="card overview-card success">
-        <view class="overview-value">{{forumStats.myPostCount}}</view>
-        <view class="overview-label">我的发帖</view>
-      </view>
-      <view class="card overview-card warn">
-        <view class="overview-value">{{forumStats.myReceivedLikeCount}}</view>
-        <view class="overview-label">收到点赞</view>
-      </view>
-    </view>
-    <view class="overview-tip">
-      本周已有 {{forumStats.activeUsers}} 位同学参与交流，你已发布 {{forumStats.myPostCount}} 篇帖子、发表 {{forumStats.myCommentCount}} 条评论。
-    </view>
-  </view>
-
   <view wx:if="{{permissionHint}}" class="section">
     <view class="card permission-card">
       <view class="permission-title">当前互动状态</view>
@@ -44,13 +6,11 @@
     </view>
   </view>
 
-  <view class="section">
-    <view class="section-title">搜索帖子</view>
+  <view class="section search-section">
     <view class="card search-card">
-      <input class="search-input" placeholder="输入关键词搜索帖子" value="{{keyword}}" bindinput="handleKeywordInput" confirm-type="search" bindconfirm="handleSearch" />
-      <view class="search-actions">
-        <view class="search-btn" bindtap="handleSearch">搜索</view>
-        <view class="search-btn light" bindtap="handleClearSearch">清空</view>
+      <view class="search-bar">
+        <input class="search-input" placeholder="搜索帖子内容" value="{{keyword}}" bindinput="handleKeywordInput" confirm-type="search" bindconfirm="handleSearch" />
+        <view class="search-icon" bindtap="handleSearch">🔍</view>
       </view>
     </view>
   </view>
@@ -66,20 +26,6 @@
         <view class="chip {{selectedCategory == item.id ? 'active' : ''}}" wx:for="{{categories}}" wx:key="id" data-id="{{item.id}}" bindtap="handleSelectCategory">{{item.name}}</view>
       </view>
     </scroll-view>
-  </view>
-
-  <view class="section">
-    <view class="section-header">
-      <view class="section-title">社区内容</view>
-      <view class="section-extra">{{allPosts.length}} 篇</view>
-    </view>
-    <view class="feed-tabs">
-      <view class="feed-tab {{feedMode === 'all' ? 'active' : ''}}" data-mode="all" bindtap="handleSelectFeedMode">全部</view>
-      <view class="feed-tab {{feedMode === 'hot' ? 'active' : ''}}" data-mode="hot" bindtap="handleSelectFeedMode">热门</view>
-      <view class="feed-tab {{feedMode === 'essence' ? 'active' : ''}}" data-mode="essence" bindtap="handleSelectFeedMode">精华</view>
-      <view class="feed-tab {{feedMode === 'latest' ? 'active' : ''}}" data-mode="latest" bindtap="handleSelectFeedMode">最新</view>
-      <view class="feed-tab {{feedMode === 'mine' ? 'active' : ''}}" data-mode="mine" bindtap="handleSelectFeedMode">我的</view>
-    </view>
   </view>
 
   <view wx:if="{{loading && !hasVisiblePosts}}" class="section">
@@ -128,35 +74,9 @@
               <view class="stat-text">点赞 {{item.likeCount}}</view>
               <view class="stat-text accent">热度 {{item.hotScore}}</view>
             </view>
-            <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <view wx:if="{{feedMode === 'all' && hotPosts.length}}" class="section">
-      <view class="section-header">
-        <view class="section-title">热议榜</view>
-        <view class="section-extra">看大家都在聊什么</view>
-      </view>
-      <view class="hot-list">
-        <view class="card hot-post-card" wx:for="{{hotPosts}}" wx:key="id" data-id="{{item.id}}" bindtap="handleViewPost">
-          <view class="hot-rank">{{index + 1}}</view>
-          <view class="hot-main">
-            <view class="hot-title-row">
-              <view class="hot-title">{{item.title}}</view>
-              <view class="hot-score">热度 {{item.hotScore}}</view>
-            </view>
-            <view class="hot-meta">
-              <view class="hot-author">{{item.studentName}}</view>
-              <view class="hot-dot">·</view>
-              <view class="hot-category">{{item.categoryName}}</view>
-            </view>
-            <view class="hot-desc">{{item.previewContent}}</view>
-            <view class="post-stats-row">
-              <view class="stat-text">浏览 {{item.viewCount}}</view>
-              <view class="stat-text">评论 {{item.commentCount}}</view>
-              <view class="stat-text">点赞 {{item.likeCount}}</view>
+            <view class="post-action-group">
+              <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+              <view wx:if="{{item.isMine}}" class="delete-action" data-id="{{item.id}}" catchtap="handleDeletePost">删除</view>
             </view>
           </view>
         </view>
@@ -201,7 +121,10 @@
               <view class="stat-text">点赞 {{item.likeCount}}</view>
               <view class="stat-text accent">热度 {{item.hotScore}}</view>
             </view>
-            <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+            <view class="post-action-group">
+              <view class="like-action {{item.isLiked ? 'active' : ''}} {{item.liking ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="handleLikePost">{{item.isLiked ? '已赞' : '点赞'}} {{item.likeCount}}</view>
+              <view wx:if="{{item.isMine}}" class="delete-action" data-id="{{item.id}}" catchtap="handleDeletePost">删除</view>
+            </view>
           </view>
         </view>
       </view>
@@ -215,9 +138,72 @@
     </view>
   </view>
 
-  <view class="floating-post-btn" bindtap="handleOpenPostForm">
-    <view class="floating-post-plus">+</view>
-    <view class="floating-post-label">发帖</view>
+  <view class="floating-actions">
+    <view class="floating-my-btn" bindtap="handleOpenMyForum">
+      <view class="floating-my-icon">👤</view>
+      <view class="floating-my-label">我的</view>
+    </view>
+    <view class="floating-post-btn" bindtap="handleOpenPostForm">
+      <view class="floating-post-plus">+</view>
+      <view class="floating-post-label">发帖</view>
+    </view>
+  </view>
+
+  <view wx:if="{{myForumVisible}}" class="publish-mask" bindtap="handleCloseMyForum">
+    <view class="publish-dialog my-forum-dialog" catchtap="handleStopPropagation">
+      <view class="publish-dialog-header">
+        <view class="publish-dialog-title">我的</view>
+        <view class="publish-dialog-close" bindtap="handleCloseMyForum">×</view>
+      </view>
+
+      <view class="my-forum-section">
+        <view class="section-header">
+          <view class="section-title">我的帖子</view>
+          <view class="section-extra">{{myPosts.length}} 篇</view>
+        </view>
+        <view wx:if="{{myPosts.length}}" class="my-forum-list">
+          <view class="card my-forum-item" wx:for="{{myPosts}}" wx:key="id">
+            <view class="my-forum-item-head">
+              <view>
+                <view class="my-forum-title">{{item.title}}</view>
+                <view class="my-forum-meta">{{item.createTime || '刚刚发布'}} · {{item.categoryName}}</view>
+              </view>
+              <view class="delete-action" data-id="{{item.id}}" bindtap="handleDeletePost">删除</view>
+            </view>
+            <view class="my-forum-desc">{{item.previewContent}}</view>
+            <view class="my-forum-link" data-id="{{item.id}}" bindtap="handleViewPost">查看详情</view>
+          </view>
+        </view>
+        <view wx:else class="card empty-card my-empty-card">
+          <view class="empty-title">还没有发帖</view>
+          <view class="empty-desc">去发布你的第一篇帖子吧。</view>
+        </view>
+      </view>
+
+      <view class="my-forum-section">
+        <view class="section-header">
+          <view class="section-title">我的评论</view>
+          <view class="section-extra">{{myComments.length}} 条</view>
+        </view>
+        <view wx:if="{{myComments.length}}" class="my-forum-list">
+          <view class="card my-forum-item" wx:for="{{myComments}}" wx:key="id">
+            <view class="my-forum-item-head">
+              <view>
+                <view class="my-forum-title">{{item.postTitle || '帖子评论'}}</view>
+                <view class="my-forum-meta">{{item.createTime || '刚刚评论'}}</view>
+              </view>
+              <view class="delete-action" data-id="{{item.id}}" bindtap="handleDeleteComment">删除</view>
+            </view>
+            <view class="my-forum-desc">{{item.previewContent}}</view>
+            <view class="my-forum-link" data-post-id="{{item.postId}}" bindtap="handleViewMyCommentPost">查看原帖</view>
+          </view>
+        </view>
+        <view wx:else class="card empty-card my-empty-card">
+          <view class="empty-title">还没有评论</view>
+          <view class="empty-desc">参与讨论后会显示在这里。</view>
+        </view>
+      </view>
+    </view>
   </view>
 
   <view wx:if="{{postFormVisible}}" class="publish-mask" bindtap="handleClosePostForm">
@@ -250,22 +236,22 @@
 
       <view class="form-item">
         <view class="section-header upload-header">
-          <view class="form-label">帖子图片</view>
-          <view class="section-extra">{{postForm.images.length}} / 9</view>
+          <view class="form-label">图片</view>
+          <view class="section-extra">最多 6 张</view>
         </view>
         <view class="upload-grid">
           <view class="upload-preview-item" wx:for="{{postForm.images}}" wx:key="*this">
-            <image class="upload-preview" src="{{item}}" mode="aspectFill" data-current="{{item}}" bindtap="handlePreviewSelectedPostImage" />
-            <view class="upload-remove" data-index="{{index}}" catchtap="handleRemovePostImage">×</view>
+            <image class="upload-preview" src="{{item}}" mode="aspectFill" />
+            <view class="upload-remove" data-index="{{index}}" bindtap="handleRemovePostImage">×</view>
           </view>
-          <view wx:if="{{postForm.images.length < 9}}" class="upload-add" bindtap="handleChoosePostImages">
+          <view wx:if="{{postForm.images.length < 6}}" class="upload-add" bindtap="handleChoosePostImages">
             <view class="upload-add-icon">+</view>
-            <view class="upload-add-text">{{uploadingPostImages ? '上传中...' : '上传图片'}}</view>
+            <view class="upload-add-text">上传图片</view>
           </view>
         </view>
       </view>
 
-      <button class="primary-btn publish-btn" loading="{{publishing}}" disabled="{{uploadingPostImages}}" bindtap="handlePublish">发布帖子</button>
+      <button class="btn-primary publish-btn" loading="{{publishing || uploadingPostImages}}" disabled="{{publishing || uploadingPostImages}}" bindtap="handleSubmitPost">立即发布</button>
     </view>
   </view>
 </view>

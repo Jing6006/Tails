@@ -58,6 +58,8 @@ Page({
     leaveRecords: [],
     performanceLogs: [],
     performanceScore: 100,
+    monthlyStatsCollapsed: true,
+    leaveRecordsCollapsed: true,
     logoutLoading: false
   },
   onShow() {
@@ -197,6 +199,16 @@ Page({
       })
     } catch (error) {
     }
+  },
+  toggleMonthlyStats() {
+    this.setData({
+      monthlyStatsCollapsed: !this.data.monthlyStatsCollapsed
+    })
+  },
+  toggleLeaveRecords() {
+    this.setData({
+      leaveRecordsCollapsed: !this.data.leaveRecordsCollapsed
+    })
   },
   async handleLogout() {
     if (this.data.logoutLoading) return
