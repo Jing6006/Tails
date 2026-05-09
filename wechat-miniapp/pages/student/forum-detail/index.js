@@ -413,12 +413,14 @@ Page({
     this.setData({ submitting: true })
 
     try {
+      const loginUser = app.globalData.loginUser || {}
       const result = await request({
         url: "/mobile/forum/comments",
         method: "POST",
         data: {
           postId: Number(this.data.postId),
-          studentId: app.globalData.loginUser?.id,
+          studentId: loginUser.id,
+          studentName: loginUser.name || loginUser.username || "同学",
           content,
           image: this.data.commentImage || undefined
         },

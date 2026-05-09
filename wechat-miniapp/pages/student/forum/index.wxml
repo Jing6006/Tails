@@ -254,4 +254,5 @@
       <button class="btn-primary publish-btn" loading="{{publishing || uploadingPostImages}}" disabled="{{publishing || uploadingPostImages}}" bindtap="handleSubmitPost">立即发布</button>
     </view>
   </view>
+  <ai-fab />
 </view>

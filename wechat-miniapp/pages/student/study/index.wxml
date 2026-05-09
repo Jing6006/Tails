@@ -90,4 +90,5 @@
   </view>
 
   <view class="tabbar-placeholder"></view>
+  <ai-fab />
 </view>

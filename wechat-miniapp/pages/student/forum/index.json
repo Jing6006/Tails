@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "论坛",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "ai-fab": "/components/ai-fab/index"
+  }
 }

@@ -776,6 +776,7 @@ Page({
     wx.showLoading({ title: "发布中", mask: true })
 
     try {
+      const loginUser = app.globalData.loginUser || {}
       const result = await request({
         url: "/mobile/forum/posts",
         method: "POST",
@@ -783,7 +784,8 @@ Page({
           title,
           content,
           categoryId: Number(categoryId),
-          studentId: app.globalData.loginUser?.id,
+          studentId: loginUser.id,
+          studentName: loginUser.name || loginUser.username || "同学",
           images: this.data.postForm.images.join(",")
         },
         silentError: true

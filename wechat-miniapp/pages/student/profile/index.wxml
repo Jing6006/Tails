@@ -79,4 +79,5 @@
   <view class="section">
     <button class="primary-btn logout-btn" loading="{{logoutLoading}}" bindtap="handleLogout">退出登录</button>
   </view>
+  <ai-fab />
 </view>

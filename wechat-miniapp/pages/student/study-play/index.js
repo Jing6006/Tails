@@ -145,7 +145,7 @@ Page({
         ...video,
         id: `${video.id}`,
         title: options.title ? decodeURIComponent(options.title) : video.title,
-        categoryName: options.categoryName ? decodeURIComponent(options.categoryName) : (video.categoryName || result.data.categoryName || "学习视频"),
+        categoryName: video.categoryName || result.data.categoryName || (options.categoryName ? decodeURIComponent(options.categoryName) : "") || "学习视频",
         duration,
         durationText: formatDuration(duration)
       }

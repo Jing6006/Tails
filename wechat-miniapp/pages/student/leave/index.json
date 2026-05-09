@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "请假申请",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "ai-fab": "/components/ai-fab/index"
+  }
 }

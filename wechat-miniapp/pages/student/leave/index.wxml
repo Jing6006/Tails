@@ -64,4 +64,5 @@
       <view class="empty-desc">提交后会在这里显示审批状态。</view>
     </view>
   </view>
+  <ai-fab />
 </view>

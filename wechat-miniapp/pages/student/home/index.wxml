@@ -112,4 +112,5 @@
       </view>
     </view>
   </view>
+  <ai-fab />
 </view>

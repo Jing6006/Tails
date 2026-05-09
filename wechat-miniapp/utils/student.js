@@ -26,7 +26,7 @@ function normalizeVideo(item, fallbackId) {
     id: item.id || item.videoId || item.ID || fallbackId,
     title: item.videoTitle || item.title || item.name || item.fileName || "未命名视频",
     coverUrl: item.coverUrl || item.cover || item.thumbnail || item.poster || "",
-    categoryName: item.categoryName || item.category || item.typeName || "未分类",
+    categoryName: item.categoryName || item.category || item.typeName || "",
     duration: item.videoDuration || item.duration || item.durationSeconds || 0,
     url: item.videoOssUrl || item.url || item.videoUrl || item.fileUrl || ""
   }

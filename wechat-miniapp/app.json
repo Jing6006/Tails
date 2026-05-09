@@ -7,7 +7,8 @@
     "pages/student/forum/index",
     "pages/student/profile/index",
     "pages/student/study-play/index",
-    "pages/student/forum-detail/index"
+    "pages/student/forum-detail/index",
+    "pages/student/ai-chat/index"
   ],
   "window": {
     "navigationBarTitleText": "Tails 学生端",

@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "学习站",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "ai-fab": "/components/ai-fab/index"
+  }
 }
