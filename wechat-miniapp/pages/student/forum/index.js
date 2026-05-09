@@ -148,18 +148,18 @@ function buildViewState(allPosts, feedMode, keyword, selectedCategory) {
     posts = sortPostsByLatest(allPosts.filter((item) => item.isMine))
     listTitle = "我的帖子"
   } else {
-    const hiddenIds = new Set([...recommendedPosts, ...hotPosts].map((item) => item.id))
+    const hiddenIds = new Set(recommendedPosts.map((item) => item.id))
     posts = sortPostsByLatest(allPosts.filter((item) => !hiddenIds.has(item.id)))
     listTitle = "最新更新"
   }
 
   const hasVisiblePosts = feedMode === "all"
-    ? (recommendedPosts.length > 0 || hotPosts.length > 0 || posts.length > 0)
+    ? (recommendedPosts.length > 0 || posts.length > 0)
     : posts.length > 0
 
   return {
     recommendedPosts: feedMode === "all" ? recommendedPosts : [],
-    hotPosts: feedMode === "all" ? hotPosts : [],
+    hotPosts: [],
     posts,
     hasVisiblePosts,
     listTitle,
