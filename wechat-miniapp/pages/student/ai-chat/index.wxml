@@ -1,0 +1,57 @@
+<view class="ai-page">
+  <scroll-view class="ai-scroll" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
+    <view class="ai-hero">
+      <view class="ai-avatar">小T</view>
+      <view class="ai-hero-meta">
+        <view class="ai-hero-title">智能学习伙伴</view>
+        <view class="ai-hero-desc">基于 DeepSeek 的学习辅助助手，问什么都可以</view>
+      </view>
+    </view>
+
+    <view class="ai-presets">
+      <view class="ai-presets-label">试试问我：</view>
+      <view class="ai-preset-list">
+        <view
+          wx:for="{{presets}}"
+          wx:key="*this"
+          class="ai-preset-chip"
+          data-value="{{item}}"
+          bindtap="handlePreset"
+        >
+          {{item}}
+        </view>
+      </view>
+    </view>
+
+    <view class="ai-messages">
+      <view
+        wx:for="{{messages}}"
+        wx:key="id"
+        id="msg-{{item.id}}"
+        class="ai-message {{item.role}}"
+      >
+        <view class="ai-bubble {{item.error ? 'error' : ''}} {{item.loading ? 'loading' : ''}}">
+          <text>{{item.content}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="ai-bottom-pad"></view>
+  </scroll-view>
+
+  <view class="ai-compose">
+    <view class="ai-compose-clear" bindtap="handleClear">清空</view>
+    <input
+      class="ai-compose-input"
+      placeholder="请输入问题..."
+      value="{{input}}"
+      bindinput="handleInput"
+      confirm-type="send"
+      bindconfirm="handleSend"
+      disabled="{{sending}}"
+    />
+    <view class="ai-compose-send {{sending ? 'disabled' : ''}}" bindtap="handleSend">
+      {{sending ? '发送中' : '发送'}}
+    </view>
+  </view>
+</view>

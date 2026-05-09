@@ -1,0 +1,4 @@
+<view class="ai-fab" bindtap="handleTap">
+  <view class="ai-fab-icon">AI</view>
+  <view class="ai-fab-text">问答</view>
+</view>
