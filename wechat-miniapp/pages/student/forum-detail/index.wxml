@@ -39,22 +39,46 @@
     <view id="commentSection" class="section">
       <view class="section-header">
         <view class="section-title">评论区</view>
-        <view class="section-extra">{{comments.length}} 条</view>
+        <view class="section-extra">{{commentTotal}} 条</view>
       </view>
 
       <view wx:if="{{comments.length}}" class="comment-list">
-        <view class="card comment-item" wx:for="{{comments}}" wx:key="id">
+        <view class="card comment-item" wx:for="{{comments}}" wx:key="id" wx:for-item="topItem">
           <view class="comment-head">
-            <view class="comment-avatar">{{item.avatarText}}</view>
+            <view class="comment-avatar">{{topItem.avatarText}}</view>
             <view class="comment-body">
               <view class="comment-head-row">
-                <view class="comment-name">{{item.studentName}}</view>
-                <view class="comment-time">{{item.createTime || '刚刚评论'}}</view>
+                <view class="comment-name">{{topItem.studentName}}</view>
+                <view class="comment-time">{{topItem.createTime || '刚刚评论'}}</view>
               </view>
-              <view wx:if="{{item.content}}" class="comment-content">{{item.content}}</view>
-              <image wx:if="{{item.image}}" class="comment-image" src="{{item.image}}" mode="aspectFill" data-current="{{item.image}}" data-urls="{{item.image}}" bindtap="handlePreviewImage" />
-              <view wx:if="{{item.isMine}}" class="comment-actions">
-                <view class="detail-delete-btn small" data-id="{{item.id}}" bindtap="handleDeleteComment">删除评论</view>
+              <view wx:if="{{topItem.content}}" class="comment-content">{{topItem.content}}</view>
+              <image wx:if="{{topItem.image}}" class="comment-image" src="{{topItem.image}}" mode="aspectFill" data-current="{{topItem.image}}" data-urls="{{topItem.image}}" bindtap="handlePreviewImage" />
+              <view class="comment-actions">
+                <view class="comment-reply-btn" data-id="{{topItem.id}}" data-parent-id="{{topItem.id}}" data-name="{{topItem.studentName}}" data-user-id="{{topItem.studentId}}" bindtap="handleReplyComment">回复</view>
+                <view wx:if="{{topItem.isMine}}" class="detail-delete-btn small" data-id="{{topItem.id}}" bindtap="handleDeleteComment">删除评论</view>
+              </view>
+
+              <view wx:if="{{topItem.replies.length}}" class="comment-replies">
+                <view class="comment-reply-item" wx:for="{{topItem.replies}}" wx:for-item="replyItem" wx:key="id">
+                  <view class="comment-head">
+                    <view class="comment-avatar small-avatar">{{replyItem.avatarText}}</view>
+                    <view class="comment-body">
+                      <view class="comment-head-row">
+                        <view class="comment-name">
+                          {{replyItem.studentName}}
+                          <text wx:if="{{replyItem.replyToUserName}}" class="reply-quote"> 回复 @{{replyItem.replyToUserName}}</text>
+                        </view>
+                        <view class="comment-time">{{replyItem.createTime || '刚刚'}}</view>
+                      </view>
+                      <view wx:if="{{replyItem.content}}" class="comment-content">{{replyItem.content}}</view>
+                      <image wx:if="{{replyItem.image}}" class="comment-image" src="{{replyItem.image}}" mode="aspectFill" data-current="{{replyItem.image}}" data-urls="{{replyItem.image}}" bindtap="handlePreviewImage" />
+                      <view class="comment-actions">
+                        <view class="comment-reply-btn" data-id="{{replyItem.id}}" data-parent-id="{{topItem.id}}" data-name="{{replyItem.studentName}}" data-user-id="{{replyItem.studentId}}" bindtap="handleReplyComment">回复</view>
+                        <view wx:if="{{replyItem.isMine}}" class="detail-delete-btn small" data-id="{{replyItem.id}}" bindtap="handleDeleteComment">删除</view>
+                      </view>
+                    </view>
+                  </view>
+                </view>
               </view>
             </view>
           </view>
@@ -77,12 +101,16 @@
 <view wx:if="{{post}}" class="detail-action-bar">
   <view class="action-top-row">
     <view class="action-pill {{post.isLiked ? 'active' : ''}} {{liking ? 'disabled' : ''}}" bindtap="handleLike">{{post.isLiked ? '已点赞' : '点赞'}} {{post.likeCount}}</view>
-    <view class="action-pill" bindtap="handleScrollToComments">评论区 {{comments.length}}</view>
+    <view class="action-pill" bindtap="handleScrollToComments">评论区 {{commentTotal}}</view>
   </view>
 
   <view wx:if="{{canComment}}" class="compose-panel" id="composePanel">
+    <view wx:if="{{replyTarget}}" class="reply-hint-bar">
+      <view class="reply-hint-text">正在回复 @{{replyTarget.name}}</view>
+      <view class="reply-hint-cancel" bindtap="handleCancelReply">取消</view>
+    </view>
     <view class="compose-row">
-      <input class="compose-input" placeholder="写下你的想法..." value="{{commentInput}}" bindinput="handleCommentInput" confirm-type="send" bindconfirm="handleSubmitComment" />
+      <input class="compose-input" placeholder="{{replyTarget ? '回复 @' + replyTarget.name : '写下你的想法...'}}" value="{{commentInput}}" bindinput="handleCommentInput" confirm-type="send" bindconfirm="handleSubmitComment" />
       <view class="compose-tool" bindtap="handleChooseCommentImage">{{uploadingCommentImage ? '上传中' : '图片'}}</view>
       <view class="compose-send {{submitting || uploadingCommentImage ? 'disabled' : ''}}" bindtap="handleSubmitComment">发送</view>
     </view>
@@ -92,5 +120,5 @@
     </view>
   </view>
 
-  <view wx:else class="compose-disabled">当前账号暂无评论权限，可继续浏览和点赞。</view>
+  <view wx:else class="compose-disabled">{{permissionHint || '当前账号暂无评论权限，可继续浏览和点赞。'}}</view>
 </view>

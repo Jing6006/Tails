@@ -101,20 +101,40 @@ function normalizePostDetail(item = {}, currentUserId) {
 }
 
 function normalizeComments(list, currentUserId) {
-  return (Array.isArray(list) ? list : []).map((item, index) => {
+  const rows = (Array.isArray(list) ? list : []).map((item, index) => {
     const studentName = item.studentName || item.student_name || item.STUDENT_NAME || "同学"
     const studentId = `${item.studentId || item.student_id || item.STUDENT_ID || ""}`
+    const parentRaw = item.parentId ?? item.parent_id ?? item.PARENT_ID
+    const parentId = parentRaw === null || parentRaw === undefined || parentRaw === "" ? "" : `${parentRaw}`
+    const replyToUserName = item.replyToUserName || item.reply_to_user_name || ""
+    const replyToUserId = `${item.replyToUserId || item.reply_to_user_id || ""}`
     return {
       id: `${item.id || item.ID || index}`,
+      parentId,
+      replyToUserName,
+      replyToUserId,
       studentName,
       studentId,
       avatarText: buildAvatarText(studentName),
       content: item.content || item.CONTENT || "",
       image: item.image || item.IMAGE || item.images || item.img || "",
       createTime: formatCommentTime(item.createTime || item.create_time || item.CREATE_TIME || ""),
-      isMine: !!currentUserId && studentId === `${currentUserId}`
+      isMine: !!currentUserId && studentId === `${currentUserId}`,
+      replies: []
     }
   })
+
+  const byId = new Map()
+  rows.forEach((row) => byId.set(row.id, row))
+  const tops = []
+  rows.forEach((row) => {
+    if (row.parentId && byId.has(row.parentId)) {
+      byId.get(row.parentId).replies.push(row)
+    } else {
+      tops.push(row)
+    }
+  })
+  return tops
 }
 
 function normalizeRelatedPosts(list, currentPostId, currentUserId) {
@@ -163,6 +183,10 @@ function buildReplyPrefix(name) {
   return `回复 @${name}：`
 }
 
+function countTotalComments(tops) {
+  return (tops || []).reduce((sum, item) => sum + 1 + (item.replies?.length || 0), 0)
+}
+
 async function uploadCommentImage(filePath) {
   const result = await uploadFile({
     url: "/upload",
@@ -181,10 +205,12 @@ Page({
     postId: "",
     post: null,
     comments: [],
+    commentTotal: 0,
     relatedPosts: [],
     commentInput: "",
     commentImage: "",
-    replyTarget: "",
+    replyTarget: null,
+    permissionHint: "",
     loading: true,
     canComment: true,
     submitting: false,
@@ -204,6 +230,20 @@ Page({
     })
     this.loadDetail()
     this.loadPermission()
+    this.markPostNotificationsRead()
+  },
+  async markPostNotificationsRead() {
+    const studentId = app.globalData.loginUser?.id
+    if (!studentId || !this.data.postId) return
+    try {
+      await request({
+        url: `/mobile/forum/notifications/read-by-post/${this.data.postId}`,
+        method: "PUT",
+        data: { studentId },
+        silentError: true
+      })
+    } catch (error) {
+    }
   },
   ensureLogin() {
     if (app.globalData.loginUser) return true
@@ -219,8 +259,16 @@ Page({
         silentError: true
       })
       if (!isSuccess(result)) return
+      const canComment = result.data?.canComment !== false
+      const isBanned = Number(result.data?.isBanned || 0) === 1
+      const banReason = `${result.data?.banReason || ""}`.trim()
+      const banEndTime = `${result.data?.banEndTime || ""}`.replace("T", " ").replace(/\.\d+$/, "").trim()
+      const permissionHint = isBanned
+        ? `当前账号已被封禁，暂不能评论。${banReason ? ` 原因：${banReason}。` : ""}${banEndTime ? ` 解封时间：${banEndTime.slice(0, 16)}。` : " 永久封禁。"}`
+        : (canComment ? "" : "当前账号暂无评论权限")
       this.setData({
-        canComment: result.data?.canComment !== false
+        canComment,
+        permissionHint
       })
     } catch (error) {
     }
@@ -248,16 +296,18 @@ Page({
       ])
 
       const comments = isSuccess(commentResult) ? normalizeComments(commentResult.data || [], this.data.currentUserId) : []
+      const commentTotal = countTotalComments(comments)
       const post = isSuccess(postResult)
         ? {
             ...normalizePostDetail(postResult.data || {}, this.data.currentUserId),
-            commentCount: Math.max(normalizeNumber(postResult.data?.commentCount), comments.length)
+            commentCount: Math.max(normalizeNumber(postResult.data?.commentCount), commentTotal)
           }
         : null
 
       this.setData({
         post,
         comments,
+        commentTotal,
         relatedPosts: [],
         loading: false
       })
@@ -328,16 +378,19 @@ Page({
     this.setData({ commentInput: event.detail.value || "" })
   },
   handleReplyComment(event) {
-    const name = `${event.currentTarget.dataset.name || "同学"}`.trim() || "同学"
-    const prefix = buildReplyPrefix(name)
-    const currentValue = `${this.data.commentInput || ""}`.trim()
-    const nextInput = currentValue
-      ? (currentValue.startsWith(prefix) ? currentValue : `${prefix}${currentValue}`)
-      : prefix
+    const dataset = event.currentTarget.dataset || {}
+    const targetId = `${dataset.id || ""}`
+    const parentId = `${dataset.parentId || dataset.id || ""}`
+    const name = `${dataset.name || "同学"}`.trim() || "同学"
+    const userId = `${dataset.userId || ""}`
 
     this.setData({
-      replyTarget: name,
-      commentInput: nextInput
+      replyTarget: {
+        commentId: targetId,
+        parentId,
+        name,
+        userId
+      }
     })
 
     wx.pageScrollTo({
@@ -346,15 +399,7 @@ Page({
     })
   },
   handleCancelReply() {
-    const prefix = this.data.replyTarget ? buildReplyPrefix(this.data.replyTarget) : ""
-    const nextInput = prefix && `${this.data.commentInput || ""}`.startsWith(prefix)
-      ? `${this.data.commentInput || ""}`.slice(prefix.length).trim()
-      : this.data.commentInput
-
-    this.setData({
-      replyTarget: "",
-      commentInput: nextInput
-    })
+    this.setData({ replyTarget: null })
   },
   handleTapRelatedPost(event) {
     const id = `${event.currentTarget.dataset.id || ""}`
@@ -365,7 +410,7 @@ Page({
   },
   handleChooseCommentImage() {
     if (!this.data.canComment) {
-      wx.showToast({ title: "当前账号暂无评论权限", icon: "none" })
+      wx.showToast({ title: this.data.permissionHint || "当前账号暂无评论权限", icon: "none" })
       return
     }
     if (this.data.uploadingCommentImage) return
@@ -399,7 +444,7 @@ Page({
   },
   async handleSubmitComment() {
     if (!this.data.canComment) {
-      wx.showToast({ title: "当前账号暂无评论权限", icon: "none" })
+      wx.showToast({ title: this.data.permissionHint || "当前账号暂无评论权限", icon: "none" })
       return
     }
 
@@ -414,6 +459,7 @@ Page({
 
     try {
       const loginUser = app.globalData.loginUser || {}
+      const replyTarget = this.data.replyTarget
       const result = await request({
         url: "/mobile/forum/comments",
         method: "POST",
@@ -422,7 +468,10 @@ Page({
           studentId: loginUser.id,
           studentName: loginUser.name || loginUser.username || "同学",
           content,
-          image: this.data.commentImage || undefined
+          image: this.data.commentImage || undefined,
+          parentId: replyTarget?.parentId ? Number(replyTarget.parentId) : undefined,
+          replyToUserId: replyTarget?.userId ? Number(replyTarget.userId) : undefined,
+          replyToUserName: replyTarget?.name || undefined
         },
         silentError: true
       })
@@ -431,15 +480,20 @@ Page({
         throw new Error(result?.msg || "评论失败")
       }
 
+      await this.loadPermission()
+      if (!this.data.canComment) {
+        throw new Error(this.data.permissionHint || "当前账号暂无评论权限")
+      }
+
       wx.showToast({
-        title: "评论成功",
+        title: replyTarget ? "回复成功" : "评论成功",
         icon: "success"
       })
 
       this.setData({
         commentInput: "",
         commentImage: "",
-        replyTarget: ""
+        replyTarget: null
       })
       this.loadDetail()
     } catch (error) {
@@ -562,16 +616,8 @@ Page({
       if (!isSuccess(result)) {
         throw new Error(result?.msg || "删除失败")
       }
-      this.setData({
-        comments: this.data.comments.filter((item) => `${item.id}` !== commentId),
-        post: this.data.post
-          ? {
-              ...this.data.post,
-              commentCount: Math.max(0, normalizeNumber(this.data.post.commentCount) - 1)
-            }
-          : this.data.post
-      })
       wx.showToast({ title: "删除成功", icon: "success" })
+      this.loadDetail()
     } catch (error) {
       wx.showToast({
         title: error?.message || "删除失败",

@@ -421,7 +421,8 @@
 }
 
 .floating-post-btn,
-.floating-my-btn {
+.floating-my-btn,
+.floating-msg-btn {
   width: 116rpx;
   height: 116rpx;
   border-radius: 999rpx;
@@ -440,6 +441,25 @@
 .floating-my-btn {
   background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
   box-shadow: 0 20rpx 40rpx rgba(16, 185, 129, 0.24);
+}
+
+.floating-msg-btn {
+  position: relative;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  box-shadow: 0 20rpx 40rpx rgba(245, 158, 11, 0.28);
+}
+
+.floating-msg-btn.has-dot::after {
+  content: "";
+  position: absolute;
+  top: 14rpx;
+  right: 18rpx;
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 50%;
+  background: #f56c6c;
+  border: 4rpx solid #ffffff;
+  box-shadow: 0 0 0 2rpx rgba(245, 108, 108, 0.32);
 }
 
 .floating-post-plus,
@@ -659,4 +679,24 @@
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
+}
+
+.msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.notification-item.unread {
+  background: #fff8e8;
+}
+
+.msg-dot {
+  display: inline-block;
+  width: 14rpx;
+  height: 14rpx;
+  margin-left: 12rpx;
+  border-radius: 50%;
+  background: #f56c6c;
+  vertical-align: middle;
 }

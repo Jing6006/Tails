@@ -139,6 +139,10 @@
   </view>
 
   <view class="floating-actions">
+    <view class="floating-msg-btn {{unreadCount > 0 ? 'has-dot' : ''}}" bindtap="handleOpenNotifications">
+      <view class="floating-my-icon">🔔</view>
+      <view class="floating-my-label">消息</view>
+    </view>
     <view class="floating-my-btn" bindtap="handleOpenMyForum">
       <view class="floating-my-icon">👤</view>
       <view class="floating-my-label">我的</view>
@@ -146,6 +150,46 @@
     <view class="floating-post-btn" bindtap="handleOpenPostForm">
       <view class="floating-post-plus">+</view>
       <view class="floating-post-label">发帖</view>
+    </view>
+  </view>
+
+  <view wx:if="{{notificationsVisible}}" class="publish-mask" bindtap="handleCloseNotifications">
+    <view class="publish-dialog my-forum-dialog" catchtap="handleStopPropagation">
+      <view class="publish-dialog-header">
+        <view class="publish-dialog-title">消息</view>
+        <view class="publish-dialog-close" bindtap="handleCloseNotifications">×</view>
+      </view>
+
+      <view class="my-forum-section">
+        <view class="section-header">
+          <view class="section-title">通知列表</view>
+          <view class="msg-actions">
+            <view wx:if="{{unreadCount > 0}}" class="my-forum-link" bindtap="handleMarkAllRead">全部已读</view>
+            <view class="section-extra">{{notifications.length}} 条</view>
+          </view>
+        </view>
+        <view wx:if="{{notificationsLoading}}" class="card empty-card my-empty-card">
+          <view class="empty-title">加载中</view>
+        </view>
+        <view wx:elif="{{notifications.length}}" class="my-forum-list">
+          <view class="card my-forum-item notification-item {{item.isRead ? '' : 'unread'}}" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" data-post-id="{{item.postId}}" data-type="{{item.type}}" bindtap="handleTapNotification">
+            <view class="my-forum-item-head">
+              <view>
+                <view class="my-forum-title">
+                  {{item.type === 'ban' || item.type === 'unban' ? '系统通知' : (item.fromUserName + ' ' + (item.type === 'reply' ? '回复了你' : '评论了你的帖子'))}}
+                  <text wx:if="{{!item.isRead}}" class="msg-dot"></text>
+                </view>
+                <view class="my-forum-meta">{{item.postTitle || '帖子'}} · {{item.createTime}}</view>
+              </view>
+            </view>
+            <view wx:if="{{item.contentPreview}}" class="my-forum-desc">{{item.contentPreview}}</view>
+          </view>
+        </view>
+        <view wx:else class="card empty-card my-empty-card">
+          <view class="empty-title">暂无通知</view>
+          <view class="empty-desc">被评论或回复时会出现在这里。</view>
+        </view>
+      </view>
     </view>
   </view>
 
