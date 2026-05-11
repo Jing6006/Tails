@@ -59,7 +59,24 @@ function calculateHotScore({ likeCount, commentCount, viewCount, isTop, isEssenc
   )
 }
 
-function buildPermissionHint(canPost, canComment) {
+function formatBanEndTime(value) {
+  const text = `${value || ""}`.replace("T", " ").replace(/\.\d+$/, "").trim()
+  return text ? text.slice(0, 16) : ""
+}
+
+function buildPermissionHint(canPost, canComment, isBanned, banReason, banEndTime) {
+  if (isBanned) {
+    const parts = ["当前账号已被封禁，暂不能发帖和评论。"]
+    if (banReason) {
+      parts.push(`原因：${banReason}`)
+    }
+    if (banEndTime) {
+      parts.push(`解封时间：${banEndTime}`)
+    } else {
+      parts.push("封禁时长：永久")
+    }
+    return parts.join(" ")
+  }
   if (canPost && canComment) return ""
   if (!canPost && !canComment) return "当前仅可浏览与点赞，暂不能发帖和评论。"
   if (!canPost) return "当前可评论和点赞，暂不能发帖。"
@@ -297,6 +314,9 @@ Page({
     forumStats: normalizeForumStats(),
     canPost: true,
     canComment: true,
+    isBanned: false,
+    banReason: "",
+    banEndTime: "",
     permissionHint: "",
     loading: false,
     myForumVisible: false,
@@ -312,7 +332,11 @@ Page({
       images: []
     },
     publishing: false,
-    uploadingPostImages: false
+    uploadingPostImages: false,
+    unreadCount: 0,
+    notificationsVisible: false,
+    notifications: [],
+    notificationsLoading: false
   },
   onShow() {
     if (!this.ensureLogin()) return
@@ -329,7 +353,8 @@ Page({
     Promise.all([
       this.loadPermission(),
       this.loadStats(),
-      this.loadPosts()
+      this.loadPosts(),
+      this.loadUnreadCount()
     ])
 
     if (this.data.myForumVisible) {
@@ -361,7 +386,8 @@ Page({
     await Promise.all([
       this.loadCategories(),
       this.loadPermission(),
-      this.loadStats()
+      this.loadStats(),
+      this.loadUnreadCount()
     ])
     await this.loadPosts()
     wx.stopPullDownRefresh()
@@ -393,10 +419,16 @@ Page({
       if (!isSuccess(result)) return
       const canPost = result.data?.canPost !== false
       const canComment = result.data?.canComment !== false
+      const isBanned = Number(result.data?.isBanned || 0) === 1
+      const banReason = `${result.data?.banReason || ""}`.trim()
+      const banEndTime = formatBanEndTime(result.data?.banEndTime)
       this.setData({
         canPost,
         canComment,
-        permissionHint: buildPermissionHint(canPost, canComment)
+        isBanned,
+        banReason,
+        banEndTime,
+        permissionHint: buildPermissionHint(canPost, canComment, isBanned, banReason, banEndTime)
       })
     } catch (error) {
     }
@@ -820,5 +852,100 @@ Page({
       return
     }
     this.loadInitialData()
+  },
+  async loadUnreadCount() {
+    const studentId = app.globalData.loginUser?.id
+    if (!studentId) return
+    try {
+      const result = await request({
+        url: "/mobile/forum/notifications/unread-count",
+        data: { studentId },
+        silentError: true
+      })
+      if (!isSuccess(result)) return
+      this.setData({ unreadCount: normalizeNumber(result.data?.unread) })
+    } catch (error) {
+    }
+  },
+  async loadNotifications() {
+    const studentId = app.globalData.loginUser?.id
+    if (!studentId) return
+    this.setData({ notificationsLoading: true })
+    try {
+      const result = await request({
+        url: "/mobile/forum/notifications/list",
+        data: { studentId, page: 1, pageSize: 50 },
+        silentError: true
+      })
+      const list = isSuccess(result) ? (Array.isArray(result.data) ? result.data : []) : []
+      const notifications = list.map((item, index) => ({
+        id: `${item.id || index}`,
+        type: item.type || "comment",
+        postId: `${item.postId || ""}`,
+        commentId: `${item.commentId || ""}`,
+        fromUserId: `${item.fromUserId || ""}`,
+        fromUserName: item.fromUserName || "同学",
+        contentPreview: item.contentPreview || "",
+        postTitle: item.postTitle || (item.type === "ban" || item.type === "unban" ? "论坛权限通知" : "帖子"),
+        isRead: normalizeNumber(item.isRead) === 1,
+        createTime: formatCommentTime(item.createTime || "")
+      }))
+      this.setData({ notifications })
+    } catch (error) {
+      this.setData({ notifications: [] })
+    } finally {
+      this.setData({ notificationsLoading: false })
+    }
+  },
+  handleOpenNotifications() {
+    this.setData({ notificationsVisible: true })
+    this.loadNotifications()
+  },
+  handleCloseNotifications() {
+    this.setData({ notificationsVisible: false })
+    this.loadUnreadCount()
+  },
+  async handleTapNotification(event) {
+    const id = `${event.currentTarget.dataset.id || ""}`
+    const postId = `${event.currentTarget.dataset.postId || ""}`
+    const type = `${event.currentTarget.dataset.type || ""}`
+    const studentId = app.globalData.loginUser?.id
+    if (id && studentId) {
+      try {
+        await request({
+          url: `/mobile/forum/notifications/${id}/read`,
+          method: "PUT",
+          data: { studentId },
+          silentError: true
+        })
+      } catch (error) {
+      }
+    }
+    if (type === "ban" || type === "unban" || !postId) {
+      this.loadNotifications()
+      this.loadPermission()
+      this.loadUnreadCount()
+      return
+    }
+    this.setData({ notificationsVisible: false })
+    wx.navigateTo({
+      url: `/pages/student/forum-detail/index?id=${postId}`
+    })
+  },
+  async handleMarkAllRead() {
+    const studentId = app.globalData.loginUser?.id
+    if (!studentId) return
+    try {
+      await request({
+        url: "/mobile/forum/notifications/read-all",
+        method: "PUT",
+        data: { studentId },
+        silentError: true
+      })
+      const notifications = this.data.notifications.map((item) => ({ ...item, isRead: true }))
+      this.setData({ notifications, unreadCount: 0 })
+      wx.showToast({ title: "已全部标记已读", icon: "success" })
+    } catch (error) {
+    }
   }
 })
