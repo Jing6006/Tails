@@ -237,9 +237,8 @@ Page({
     if (!studentId || !this.data.postId) return
     try {
       await request({
-        url: `/mobile/forum/notifications/read-by-post/${this.data.postId}`,
+        url: `/mobile/forum/notifications/read-by-post/${this.data.postId}?studentId=${encodeURIComponent(studentId)}`,
         method: "PUT",
-        data: { studentId },
         silentError: true
       })
     } catch (error) {

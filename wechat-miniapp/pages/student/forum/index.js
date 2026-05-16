@@ -913,9 +913,8 @@ Page({
     if (id && studentId) {
       try {
         await request({
-          url: `/mobile/forum/notifications/${id}/read`,
+          url: `/mobile/forum/notifications/${id}/read?studentId=${encodeURIComponent(studentId)}`,
           method: "PUT",
-          data: { studentId },
           silentError: true
         })
       } catch (error) {
@@ -937,9 +936,8 @@ Page({
     if (!studentId) return
     try {
       await request({
-        url: "/mobile/forum/notifications/read-all",
+        url: `/mobile/forum/notifications/read-all?studentId=${encodeURIComponent(studentId)}`,
         method: "PUT",
-        data: { studentId },
         silentError: true
       })
       const notifications = this.data.notifications.map((item) => ({ ...item, isRead: true }))

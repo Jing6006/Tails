@@ -57,8 +57,8 @@ function request(options) {
   const { url, method = "GET", data = {}, header = {}, silentError = false } = options
   const token = app.globalData.token || ""
   const normalizedMethod = `${method || "GET"}`.toUpperCase()
-  const requestUrl = normalizedMethod === "DELETE" ? appendQuery(url, data) : url
-  const requestData = normalizedMethod === "DELETE" ? {} : data
+  const requestUrl = normalizedMethod === "GET" || normalizedMethod === "DELETE" ? appendQuery(url, data) : url
+  const requestData = normalizedMethod === "GET" || normalizedMethod === "DELETE" ? {} : data
 
   return new Promise((resolve, reject) => {
     wx.request({
