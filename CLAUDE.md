@@ -1,52 +1,73 @@
-# CLAUDE.md
+# Tails 培训管理系统
 
-## 项目概览
+> 一个面向培训机构、课程学习和学生服务场景的全栈管理系统。项目包含 Spring Boot 后端、Vue 管理端与微信小程序学生端，覆盖学员管理、考勤签到、请假审批、学习站、论坛互动、数据看板与 AI 助手等核心能力。
 
-Tails 是一个面向培训机构场景的双端学员管理系统，采用前后端分离架构，包含：
+<p align="center">
+  <img alt="Java" src="https://img.shields.io/badge/Java-17-007396?style=flat-square" />
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-3.4.7-6DB33F?style=flat-square" />
+  <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-3-646CFF?style=flat-square" />
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.x-4479A1?style=flat-square" />
+  <img alt="Redis" src="https://img.shields.io/badge/Redis-Ready-DC382D?style=flat-square" />
+  <img alt="Mini Program" src="https://img.shields.io/badge/WeChat-Mini%20Program-07C160?style=flat-square" />
+</p>
 
-- `tails-admin/`：Spring Boot 3.4.7 后端服务，Java 17
-- `ui/`：Vue 3 + Vite + Element Plus Web 管理端
-- `wechat-miniapp/`：微信小程序学生端
-- `项目详情/`：项目说明、答辩材料与补充文档
+## 项目定位
 
-系统核心业务覆盖：
+Tails 是一个毕业设计友好、功能完整、结构清晰的培训管理系统。它不是单一后台模板，而是围绕“培训机构日常运营”做了完整业务闭环：
 
-- 学员/员工/班级基础管理
-- 考勤与请假
-- 论坛互动
-- 学习站视频管理与学习进度追踪
-- 数据导出
-- 系统监控
-- AI 助手扩展
+- 管理端负责学员、员工、班级、课程、考勤、请假、论坛、报表与系统监控。
+- 学生端提供微信小程序与 Web 学生主页，用于签到、学习视频、申请请假、参与论坛和查看个人数据。
+- 后端统一承载认证、权限、数据查询、导出、WebSocket 通知、AI 助手、位置签到校验等能力。
 
-## 仓库结构
+适合作为：
+
+- Java Web / Spring Boot 毕设项目
+- 前后端分离系统练手项目
+- Vue 3 + Element Plus 管理端示例
+- 微信小程序与 Spring Boot 联调案例
+- 培训机构 / 教务管理系统二次开发基础
+
+## 核心功能
+
+| 模块 | 能力说明 |
+| --- | --- |
+| 账号与权限 | 登录认证、JWT、Redis 会话、角色权限、菜单权限控制 |
+| 学员管理 | 学员档案、班级归属、违纪分、画像统计 |
+| 员工管理 | 员工信息、部门管理、岗位与基础资料维护 |
+| 班级管理 | 班级列表、班级学员、班级数据统计 |
+| 考勤签到 | 普通签到、位置签到、高德定位校验、签到/签退记录、月度统计 |
+| 请假审批 | 学生提交请假、管理端审批、WebSocket 实时提醒 |
+| 学习站 | 视频课程、学习进度、断点续播、完成率统计 |
+| 论坛互动 | 帖子、评论、点赞、收藏、学生交流社区 |
+| 数据看板 | ECharts 图表、运营概览、业务指标汇总 |
+| 数据导出 | 考勤、学员等数据 Excel 导出 |
+| AI 助手 | 管理端智能问答与业务数据辅助分析 |
+| 系统监控 | Actuator、OSHI、服务运行状态与基础资源监控 |
+
+## 技术架构
 
 ```text
-Tails/
-├── tails-admin/                 # Spring Boot 后端
-├── ui/                          # Vue 3 Web 管理端
-├── wechat-miniapp/              # 微信小程序学生端
-├── 项目详情/                     # 项目文档
-├── .claude/                     # Claude/Cursor 相关配置
-└── CLAUDE.md                    # 本文件
+Tails
+├── tails-admin/          Spring Boot 后端服务
+├── ui/                   Vue 3 Web 管理端与学生 Web 页面
+├── wechat-miniapp/       微信小程序学生端
+├── sql/                  初始化 SQL 与升级脚本
+└── 项目详情/              项目文档、答辩资料、论文补充材料
 ```
-
-## 技术栈
 
 ### 后端
 
 - Java 17
 - Spring Boot 3.4.7
-- MyBatis
+- MyBatis + PageHelper
 - MySQL
 - Redis
 - JWT
-- PageHelper
 - WebSocket
-- Spring Actuator
+- SpringDoc OpenAPI / Swagger UI
 - Apache POI
 - OSHI
-- SpringDoc OpenAPI / Swagger UI
 - 阿里云 OSS SDK
 - OkHttp
 
@@ -55,8 +76,8 @@ Tails/
 - Vue 3
 - Vite 3
 - Element Plus
-- Pinia
 - Vue Router
+- Pinia
 - Axios
 - ECharts
 - ESLint + Prettier
@@ -66,25 +87,54 @@ Tails/
 - 微信小程序原生框架
 - JavaScript
 - WXML / WXSS
+- `wx.request` 请求封装
+- `wx.getLocation` 位置签到
 
-## 运行方式
+## 快速启动
 
-### 1. 启动后端
+### 1. 准备环境
+
+建议版本：
+
+- JDK 17
+- Maven 3.8+
+- Node.js 16+
+- MySQL 8.x
+- Redis 6+
+- 微信开发者工具
+
+### 2. 初始化数据库
+
+先创建数据库，再导入 SQL：
+
+```sql
+CREATE DATABASE tails DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+```
+
+```bash
+mysql -u root -p tails < sql/tails.sql
+```
+
+如果你是从旧版本升级，并且已有考勤表，可额外执行：
+
+```bash
+mysql -u root -p tails < sql/attendance_location_upgrade.sql
+```
+
+### 3. 启动后端
 
 ```bash
 cd tails-admin
 mvn spring-boot:run
 ```
 
-默认端口：`8081`
+默认服务地址：
 
-可用地址：
-
-- API：`http://localhost:8081`
+- 后端 API：`http://localhost:8081`
 - Swagger UI：`http://localhost:8081/swagger-ui.html`
-- OpenAPI：`http://localhost:8081/v3/api-docs`
+- OpenAPI JSON：`http://localhost:8081/v3/api-docs`
 
-### 2. 启动 Web 管理端
+### 4. 启动 Web 管理端
 
 ```bash
 cd ui
@@ -92,133 +142,205 @@ npm install
 npm run dev
 ```
 
-### 3. 启动微信小程序
+如需打包：
 
-使用微信开发者工具导入 `wechat-miniapp/`。
+```bash
+npm run build
+```
 
-当前小程序全局配置中的后端地址位于 `wechat-miniapp/app.js`：
+### 5. 启动微信小程序
 
-- `baseUrl: "http://localhost:8081"`
+使用微信开发者工具导入：
 
-如果联调环境变化，优先检查这里。
+```text
+wechat-miniapp/
+```
 
-## 开发约定
+小程序默认后端地址位于：
 
-### 后端约定
+```text
+wechat-miniapp/app.js
+```
 
-- 项目使用 Spring Boot + MyBatis 的典型分层结构：`controller` / `service` / `mapper` / `pojo` / `config` / `utils`
-- 认证采用 JWT + Redis
-- 接口文档使用 SpringDoc OpenAPI
-- 导出能力依赖 Apache POI
-- 监控能力依赖 Actuator + OSHI
+默认配置：
 
-### 前端约定
+```js
+baseUrl: "http://localhost:8081"
+```
 
-- `ui/` 为管理端
-- `wechat-miniapp/` 为学生端，不要与 Web 管理端混淆
-- 学习站相关逻辑在两个前端都有实现：
-  - 管理端：学习统计、学习明细查看
-  - 小程序端：视频播放、断点续播、进度同步
+## 环境配置
 
-### 学习站进度相关
+### 后端配置
 
-该项目的重要特色是学习进度闭环：
+重点检查：
 
-- 小程序侧会缓存学习进度
-- 学生播放视频时会向后端同步进度
-- 管理端可查看学习人数、平均进度、已完成情况和学员明细
+- MySQL 连接地址、账号、密码
+- Redis 地址与端口
+- JWT 密钥配置
+- OSS 配置
+- 高德地图 Web 服务 Key：`amap.key`
 
-修改学习站逻辑时，需同时关注：
+位置签到如果需要后端自动补全地址，需要配置高德 Web 服务 Key。
 
-- 小程序播放页
-- 小程序本地进度缓存工具
-- 管理端学习站列表/详情展示
-- 后端进度上报与查询接口
-- 数据表 `sys_video_study_progress`
+### Web 管理端配置
 
-## 关键目录提示
+管理端高德地图选点依赖：
+
+```env
+VITE_AMAP_KEY=你的高德 JS API Key
+VITE_AMAP_SECURITY_CODE=你的高德安全密钥
+```
+
+如果不使用位置签到，普通签到不依赖高德地图配置。
+
+### 小程序配置
+
+小程序位置签到使用 `wx.getLocation` 获取 GCJ-02 坐标，并提交给后端做半径校验。
+
+请确认：
+
+- `app.json` 已声明 `scope.userLocation`
+- 微信开发者工具允许定位权限
+- 真实手机调试时已授权定位
+
+## 关键业务说明
+
+### 考勤签到
+
+当前支持两种打卡模式：
+
+- 普通签到：按签到/签退时间记录考勤。
+- 位置签到：学生端获取当前位置，后端按配置的签到点和允许半径进行二次校验。
+
+核心字段：
+
+- `attendance_config.sign_mode`
+- `attendance_config.longitude`
+- `attendance_config.latitude`
+- `attendance_config.allowed_radius`
+- `attendance.check_in_distance`
+- `attendance.check_out_distance`
+- `attendance.check_in_result`
+- `attendance.check_out_result`
+
+### 学习站
+
+学习站是项目中最完整的学生行为闭环之一：
+
+- 管理端维护视频课程。
+- 学生端播放视频并同步进度。
+- 后端记录学习时长、完成状态和进度。
+- 管理端查看课程学习人数、平均进度、完成率和学员明细。
+
+### 请假审批
+
+请假模块包含实时提醒：
+
+- 学生端提交请假申请。
+- 管理端审批待办展示申请。
+- WebSocket 推送新申请提醒。
+
+## 常用开发命令
 
 ### 后端
 
-- `tails-admin/src/main/java/`：Java 源码
-- `tails-admin/src/main/resources/`：配置与 SQL
-- `tails-admin/pom.xml`：Maven 依赖配置
+```bash
+cd tails-admin
+mvn -q -DskipTests compile
+mvn spring-boot:run
+```
 
 ### Web 管理端
 
-- `ui/src/views/`：页面
-- `ui/src/api/`：接口封装
-- `ui/src/utils/`：工具函数
-- `ui/package.json`：前端依赖与脚本
+```bash
+cd ui
+npm install
+npm run dev
+npm run build
+```
+
+### 小程序
+
+```bash
+cd wechat-miniapp
+node --check pages/student/home/index.js
+```
+
+## 开源前建议
+
+发布到 Gitee 前，建议检查：
+
+- 删除本地 IDE 私有配置，如 `.idea/`、`.vscode/`。
+- 确认 `node_modules/`、`target/`、`dist/` 不进入仓库。
+- 删除真实数据库账号、OSS Key、高德 Key、JWT 密钥等敏感信息。
+- 为仓库补充 `README.md`、`LICENSE`、`.gitignore`。
+- 如仓库包含论文、答辩材料，确认是否需要公开。
+- 用示例配置替代真实配置，例如 `application-example.yml`、`.env.example`。
+
+## 协作约定
+
+### 后端
+
+- 保持 `controller` / `service` / `mapper` / `pojo` 分层清晰。
+- 新增接口时保持统一返回结构。
+- 变更字段时同步 SQL、POJO、Mapper、前端消费代码。
+- 涉及 Redis 缓存的配置项，保存后要同步刷新缓存。
+
+### Web 管理端
+
+- 页面放在 `ui/src/views/`。
+- 接口封装优先放在 `ui/src/api/`。
+- 公共工具放在 `ui/src/utils/`。
+- 交互风格优先遵循 Element Plus 组件体系。
 
 ### 微信小程序
 
-- `wechat-miniapp/app.js`：全局启动逻辑、登录态恢复、`baseUrl`
-- `wechat-miniapp/app.json`：页面注册与 tabBar
-- `wechat-miniapp/pages/student/home/`：首页
-- `wechat-miniapp/pages/student/study/`：学习站列表
-- `wechat-miniapp/pages/student/study-play/`：视频播放与进度同步
-- `wechat-miniapp/pages/student/leave/`：请假申请
-- `wechat-miniapp/pages/student/forum/`：论坛
-- `wechat-miniapp/pages/student/profile/`：个人中心
+- 页面路径需要在 `wechat-miniapp/app.json` 注册。
+- 请求统一通过 `wechat-miniapp/utils/request.js`。
+- 学生端功能不要只改 Web 页面，需要同时确认小程序页面。
 
-## 修改本项目时的建议
+## 给 AI 协作者的指引
 
-1. 优先判断需求影响的是：后端、Web 管理端、小程序端，还是三者联动。
-2. 涉及“学生侧功能”时，优先检查 `wechat-miniapp/` 而不是 `ui/`。
-3. 涉及“后台运营/统计/审核”时，优先检查 `ui/` 和 `tails-admin/`。
-4. 涉及学习站、论坛、请假、考勤等模块时，注意系统存在双端协同。
-5. 修改接口字段前，确认 Web 管理端与小程序端是否都在消费该接口。
-6. 若新增接口，建议保持现有返回风格一致，并确保 Swagger 可见。
+如果你是 Claude、Codex 或其他 AI 编程助手，请优先遵守这些规则：
 
-## 常用检查清单
+1. 先判断需求影响范围：后端、Web 管理端、小程序，还是三端联动。
+2. 不要把 `ui/` 管理端和 `wechat-miniapp/` 学生端混为一谈。
+3. 涉及接口字段时，同时检查 Java POJO、Mapper SQL、Vue 页面、小程序请求。
+4. 涉及考勤、学习站、请假、论坛等业务时，优先搜索对应模块的双端实现。
+5. 不要随意改端口、接口前缀、登录态存储和 token 请求头。
+6. 保持现有代码风格，避免与需求无关的大范围重构。
+7. 修改后尽量运行最小验证命令：后端编译、前端构建、小程序 JS 语法检查。
 
-### 后端改动后
+## 目录速查
 
-- 是否能通过 Maven 编译
-- Controller / Service / Mapper / SQL 是否一致
-- JWT / token 拦截是否受影响
-- Swagger 文档是否正常
+```text
+tails-admin/src/main/java/org/lj/tails/controller      后端接口
+tails-admin/src/main/java/org/lj/tails/service         业务服务
+tails-admin/src/main/java/org/lj/tails/mapper          MyBatis Mapper
+tails-admin/src/main/java/org/lj/tails/pojo            实体与 DTO
+tails-admin/src/main/resources                         后端配置
+ui/src/views                                           Web 页面
+ui/src/api                                             Web 接口封装
+ui/src/utils                                           Web 工具函数
+wechat-miniapp/pages/student/home                      小程序首页与签到
+wechat-miniapp/pages/student/study                     小程序学习站
+wechat-miniapp/pages/student/leave                     小程序请假
+wechat-miniapp/pages/student/forum                     小程序论坛
+wechat-miniapp/pages/student/profile                   小程序个人中心
+sql                                                    数据库脚本
+```
 
-### Web 管理端改动后
+## Roadmap
 
-- `npm run build` 是否通过
-- 相关页面是否存在 ESLint 问题
-- API 字段映射是否与后端一致
+- Docker Compose 一键启动
+- 更完整的接口文档与在线演示截图
+- 管理端主题配置
+- 课程学习数据分析增强
+- 考勤异常申诉流程
+- 更细粒度的角色权限配置
+- 小程序订阅消息提醒
 
-### 小程序改动后
+## 致谢
 
-- 页面路径是否已在 `app.json` 注册
-- `wx.request` 相关请求是否正确携带 token
-- 登录态恢复是否受影响
-- 视频播放/进度缓存逻辑是否被破坏
+Tails 适合学习、二次开发和毕业设计参考。如果这个项目帮到了你，欢迎在 Gitee 点亮 Star，也欢迎提交 Issue 和 Pull Request 一起完善它。
 
-## 对 Claude 的工作指引
-
-在本仓库协作时，请默认遵守以下原则：
-
-- 先阅读相关模块，再做修改
-- 不要把 Web 管理端和微信小程序学生端混为一谈
-- 涉及学习站功能时，优先检查是否存在前后端双向联动
-- 保持现有代码风格，避免大范围无关重构
-- 非必要不要改动配置、端口、接口前缀和登录态存储方式
-- 若变更接口或数据结构，需评估对 `ui/` 与 `wechat-miniapp/` 的兼容性
-
-## 文档参考
-
-仓库内已有较完整的项目说明文档，可作为后续理解业务的补充来源：
-
-- `项目详情/Tails_项目完整技术文档.md`
-- `项目详情/Tails_毕设高分优化指南.md`
-- `项目详情/论文补充.md`
-- `项目详情/开题报告_正式版.md`
-
-## 当前已确认的重要事实
-
-- 小程序 tab 页面包括：首页、学习站、请假申请、论坛、个人信息
-- 小程序启动时会恢复本地 `loginUser` 与 token
-- 小程序默认请求后端地址为 `http://localhost:8081`
-- Web 管理端使用 Vue 3 + Element Plus
-- 后端 Maven 工程 artifact 为 `org.tails:tails`
-
-如果后续仓库结构或启动方式发生变化，请同步更新本文件。
