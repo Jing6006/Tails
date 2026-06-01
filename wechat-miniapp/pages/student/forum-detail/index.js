@@ -263,7 +263,7 @@ Page({
       const banReason = `${result.data?.banReason || ""}`.trim()
       const banEndTime = `${result.data?.banEndTime || ""}`.replace("T", " ").replace(/\.\d+$/, "").trim()
       const permissionHint = isBanned
-        ? `当前账号已被封禁，暂不能评论。${banReason ? ` 原因：${banReason}。` : ""}${banEndTime ? ` 解封时间：${banEndTime.slice(0, 16)}。` : " 永久封禁。"}`
+        ? "账号已被封禁，请联系管理员"
         : (canComment ? "" : "当前账号暂无评论权限")
       this.setData({
         canComment,

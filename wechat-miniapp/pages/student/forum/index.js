@@ -66,16 +66,7 @@ function formatBanEndTime(value) {
 
 function buildPermissionHint(canPost, canComment, isBanned, banReason, banEndTime) {
   if (isBanned) {
-    const parts = ["当前账号已被封禁，暂不能发帖和评论。"]
-    if (banReason) {
-      parts.push(`原因：${banReason}`)
-    }
-    if (banEndTime) {
-      parts.push(`解封时间：${banEndTime}`)
-    } else {
-      parts.push("封禁时长：永久")
-    }
-    return parts.join(" ")
+    return "账号已被封禁，请联系管理员"
   }
   if (canPost && canComment) return ""
   if (!canPost && !canComment) return "当前仅可浏览与点赞，暂不能发帖和评论。"
@@ -703,7 +694,7 @@ Page({
   },
   handleOpenPostForm() {
     if (!this.data.canPost) {
-      wx.showToast({ title: "当前账号暂无发帖权限", icon: "none" })
+      wx.showToast({ title: this.data.permissionHint || "当前账号暂无发帖权限", icon: "none" })
       return
     }
     this.setData({ postFormVisible: true })
@@ -782,7 +773,7 @@ Page({
   },
   async handleSubmitPost() {
     if (!this.data.canPost) {
-      wx.showToast({ title: "当前账号暂无发帖权限", icon: "none" })
+      wx.showToast({ title: this.data.permissionHint || "当前账号暂无发帖权限", icon: "none" })
       return
     }
     if (this.data.publishing || this.data.uploadingPostImages) return

@@ -39,7 +39,8 @@ function buildRequestError(res, result) {
   return {
     statusCode: res.statusCode,
     data: result,
-    msg: fallbackMessage
+    msg: fallbackMessage,
+    message: fallbackMessage
   }
 }
 
