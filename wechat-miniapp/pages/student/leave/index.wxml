@@ -11,7 +11,7 @@
       <view class="form-item">
         <view class="form-label">开始时间</view>
         <view class="picker-row">
-          <picker mode="date" value="{{startDateValue}}" bindchange="handleDateChange" data-field="startDateValue">
+          <picker mode="date" value="{{startDateValue}}" start="{{minStartDate}}" bindchange="handleDateChange" data-field="startDateValue">
             <view class="form-picker {{startDateValue ? 'selected' : ''}}">{{startDateValue || '选择开始日期'}}</view>
           </picker>
           <picker mode="time" value="{{startTimeValue}}" bindchange="handleTimeChange" data-field="startTimeValue">
@@ -22,7 +22,7 @@
       <view class="form-item">
         <view class="form-label">结束时间</view>
         <view class="picker-row">
-          <picker mode="date" value="{{endDateValue}}" bindchange="handleDateChange" data-field="endDateValue">
+          <picker mode="date" value="{{endDateValue}}" start="{{startDateValue || minStartDate}}" bindchange="handleDateChange" data-field="endDateValue">
             <view class="form-picker {{endDateValue ? 'selected' : ''}}">{{endDateValue || '选择结束日期'}}</view>
           </picker>
           <picker mode="time" value="{{endTimeValue}}" bindchange="handleTimeChange" data-field="endTimeValue">

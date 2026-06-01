@@ -85,7 +85,10 @@ Page({
       const result = await request({
         url: "/ai/ask",
         method: "POST",
-        data: { question },
+        data: {
+          question,
+          clientType: "miniapp"
+        },
         silentError: true
       })
       if (!isSuccess(result)) {

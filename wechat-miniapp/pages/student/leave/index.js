@@ -1,6 +1,22 @@
 const app = getApp()
 const { request } = require("../../../utils/request")
 
+function padNumber(value) {
+  return `${value}`.padStart(2, "0")
+}
+
+function formatDateValue(date = new Date()) {
+  return `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(date.getDate())}`
+}
+
+function parseDateTime(value) {
+  const text = `${value || ""}`.trim()
+  if (!text) return null
+  const normalized = text.replace("T", " ").replace(/-/g, "/")
+  const timestamp = new Date(normalized).getTime()
+  return Number.isNaN(timestamp) ? null : timestamp
+}
+
 function formatLeaveTime(start, end) {
   const startText = `${start || ""}`.replace("T", " ").slice(5, 16)
   const endText = `${end || ""}`.replace("T", " ").slice(5, 16)
@@ -30,6 +46,7 @@ Page({
       endTime: "",
       reason: ""
     },
+    minStartDate: "",
     startDateValue: "",
     startTimeValue: "09:00",
     endDateValue: "",
@@ -37,6 +54,15 @@ Page({
     submitting: false,
     recordsLoading: false,
     records: []
+  },
+  onLoad() {
+    const today = formatDateValue()
+    this.setData({
+      minStartDate: today,
+      startDateValue: today,
+      endDateValue: today
+    })
+    this.updateSelectedDateTime()
   },
   onShow() {
     if (!this.ensureLogin()) return
@@ -64,10 +90,28 @@ Page({
   handleDateChange(event) {
     const { field } = event.currentTarget.dataset
     if (!field) return
-    this.setData({
-      [field]: event.detail.value || ""
-    })
+    const nextValue = event.detail.value || ""
+    const patch = {
+      [field]: nextValue
+    }
+    if (field === "startDateValue") {
+      const minStartDate = this.data.minStartDate
+      if (nextValue && minStartDate && nextValue < minStartDate) {
+        wx.showToast({
+          title: "开始日期必须从今日开始",
+          icon: "none"
+        })
+        patch[field] = minStartDate
+      }
+      const effectiveStartDate = patch[field]
+      if (this.data.endDateValue && effectiveStartDate && this.data.endDateValue < effectiveStartDate) {
+        patch.endDateValue = effectiveStartDate
+      }
+    }
     this.updateSelectedDateTime()
+    this.setData(patch, () => {
+      this.updateSelectedDateTime()
+    })
   },
   handleTimeChange(event) {
     const { field } = event.currentTarget.dataset
@@ -109,6 +153,30 @@ Page({
       })
       return
     }
+    const startTimestamp = parseDateTime(startTime)
+    const endTimestamp = parseDateTime(endTime)
+    const todayStartTimestamp = parseDateTime(`${this.data.minStartDate} 00:00:00`)
+    if (startTimestamp === null || endTimestamp === null) {
+      wx.showToast({
+        title: "请检查请假时间格式",
+        icon: "none"
+      })
+      return
+    }
+    if (todayStartTimestamp !== null && startTimestamp < todayStartTimestamp) {
+      wx.showToast({
+        title: "开始日期必须从今日开始",
+        icon: "none"
+      })
+      return
+    }
+    if (endTimestamp < startTimestamp) {
+      wx.showToast({
+        title: "结束时间不能早于开始时间",
+        icon: "none"
+      })
+      return
+    }
     if (this.data.submitting) return
     const loginUser = app.globalData.loginUser || {}
     this.setData({ submitting: true })
@@ -141,10 +209,12 @@ Page({
           endTime: "",
           reason: ""
         },
-        startDateValue: "",
+        startDateValue: this.data.minStartDate,
         startTimeValue: "09:00",
-        endDateValue: "",
+        endDateValue: this.data.minStartDate,
         endTimeValue: "18:00"
+      }, () => {
+        this.updateSelectedDateTime()
       })
       this.loadRecords()
     } catch (error) {
