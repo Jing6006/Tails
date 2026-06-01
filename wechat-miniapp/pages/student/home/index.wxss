@@ -108,6 +108,37 @@
   text-align: center;
 }
 
+.location-panel {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #f7fbff;
+  border: 2rpx solid #d9ecff;
+}
+
+.location-title {
+  color: #303133;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.location-address,
+.location-current {
+  margin-top: 10rpx;
+  color: #606266;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.location-meta {
+  margin-top: 14rpx;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  color: #2f7cf6;
+  font-size: 24rpx;
+}
+
 .status-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -154,6 +185,16 @@
 .early-tag {
   background: #fdf6ec;
   color: #e6a23c;
+}
+
+.range-ok-tag {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.range-bad-tag {
+  background: #fdf1f1;
+  color: #f56c6c;
 }
 
 .summary-grid {

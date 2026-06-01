@@ -1,3 +1,26 @@
 # Local AI assistant state
-.claude/settings.local.json
-.claude/worktrees/
+.claude/
+.codex_tmp/
+
+# Editor / IDE
+.idea/
+.vscode/
+*.iml
+
+# Build outputs and dependencies
+node_modules/
+dist/
+target/
+*.class
+
+# Generated document scratch
+.pptx_unpack/
+.pptx_unpack.zip
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# WeChat DevTools local config
+wechat-miniapp/project.private.config.json

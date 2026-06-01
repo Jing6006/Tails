@@ -15,6 +15,16 @@
       </view>
       <view class="attendance-hint">{{attendanceHint}}</view>
 
+      <view wx:if="{{signMode === 'LOCATION'}}" class="location-panel">
+        <view class="location-title">{{locationName || '位置签到'}}</view>
+        <view class="location-address">{{locationAddress || '管理员尚未填写签到地址'}}</view>
+        <view class="location-meta">
+          <text>允许范围 {{allowedRadius}} 米</text>
+          <text>{{locationLoading ? '正在获取定位' : (currentDistance === null ? '未获取距离' : ('距签到点 ' + currentDistance + ' 米'))}}</text>
+        </view>
+        <view class="location-current">{{currentAddress}}</view>
+      </view>
+
       <view class="status-grid">
         <view class="status-card-item">
           <view class="status-label">规定上班</view>
@@ -36,6 +46,17 @@
           <view class="status-value">
             {{checkOutTime}}
             <text wx:if="{{isEarlyLeave}}" class="status-tag early-tag">早退</text>
+          </view>
+        </view>
+        <view class="status-card-item">
+          <view class="status-label">打卡模式</view>
+          <view class="status-value">{{signMode === 'LOCATION' ? '位置签到' : '普通签到'}}</view>
+        </view>
+        <view class="status-card-item">
+          <view class="status-label">当前位置</view>
+          <view class="status-value">
+            {{currentDistance === null ? '--' : currentDistance + ' 米'}}
+            <text wx:if="{{signMode === 'LOCATION' && currentDistance !== null}}" class="status-tag {{currentDistance <= allowedRadius ? 'range-ok-tag' : 'range-bad-tag'}}">{{currentDistance <= allowedRadius ? '范围内' : '范围外'}}</text>
           </view>
         </view>
       </view>

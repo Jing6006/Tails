@@ -19,6 +19,22 @@ function formatCurrentTime(date = new Date()) {
   return `${padNumber(date.getHours())}:${padNumber(date.getMinutes())}`
 }
 
+function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+  const values = [lat1, lng1, lat2, lng2].map(Number)
+  if (values.some((item) => Number.isNaN(item))) return null
+  const toRadians = (value) => (value * Math.PI) / 180
+  const earthRadius = 6371000
+  const latRad1 = toRadians(values[0])
+  const latRad2 = toRadians(values[2])
+  const deltaLat = latRad2 - latRad1
+  const deltaLng = toRadians(values[3] - values[1])
+  const a =
+    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
+    Math.cos(latRad1) * Math.cos(latRad2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return Math.round(earthRadius * c)
+}
+
 function extractTimeText(value) {
   const text = `${value || ""}`.trim()
   if (!text) return "--:--"
@@ -112,6 +128,17 @@ Page({
     isEarlyLeave: false,
     actionText: "签到",
     attendanceHint: "正在加载今日考勤...",
+    signMode: "TIME",
+    locationName: "",
+    locationAddress: "",
+    targetLongitude: null,
+    targetLatitude: null,
+    allowedRadius: 100,
+    currentLongitude: null,
+    currentLatitude: null,
+    currentAddress: "未获取定位",
+    currentDistance: null,
+    locationLoading: false,
     noticeLoading: true,
     latestNotice: null,
     noticeList: [],
@@ -173,6 +200,9 @@ Page({
     if (checkInTime !== "--:--" && checkOutTime !== "--:--") {
       attendanceHint = `今日已签到：${checkInTime}，已签退：${checkOutTime}`
     }
+    if (this.data.signMode === "LOCATION" && checkInTime === "--:--") {
+      attendanceHint = "位置签到需要先获取当前位置并进入允许范围"
+    }
     this.setData({
       checkInTime,
       checkOutTime,
@@ -201,14 +231,63 @@ Page({
       const config = result.data || {}
       this.setData({
         workStartTime: config.workStartTime || "09:00",
-        workEndTime: config.workEndTime || "18:00"
+        workEndTime: config.workEndTime || "18:00",
+        signMode: config.signMode || "TIME",
+        locationName: config.locationName || "",
+        locationAddress: config.locationAddress || "",
+        targetLongitude: config.longitude ?? null,
+        targetLatitude: config.latitude ?? null,
+        allowedRadius: Number(config.allowedRadius || 100)
       })
+      this.refreshDistance()
       this.updateAttendanceState({
         checkInTime: this.data.checkInTime === "--:--" ? "" : this.data.checkInTime,
         checkOutTime: this.data.checkOutTime === "--:--" ? "" : this.data.checkOutTime
       })
+      if (this.data.signMode === "LOCATION") {
+        await this.updateLocation(true)
+      }
     } catch (error) {
     }
+  },
+  refreshDistance() {
+    const distance = calculateDistanceMeters(
+      this.data.currentLatitude,
+      this.data.currentLongitude,
+      this.data.targetLatitude,
+      this.data.targetLongitude
+    )
+    this.setData({ currentDistance: distance })
+  },
+  updateLocation(silent = false) {
+    if (this.data.signMode !== "LOCATION") return Promise.resolve()
+    this.setData({ locationLoading: true })
+    return new Promise((resolve, reject) => {
+      wx.getLocation({
+        type: "gcj02",
+        isHighAccuracy: true,
+        success: (res) => {
+          this.setData({
+            currentLongitude: Number(res.longitude.toFixed(6)),
+            currentLatitude: Number(res.latitude.toFixed(6)),
+            currentAddress: "已通过微信定位获取当前位置"
+          })
+          this.refreshDistance()
+          resolve(res)
+        },
+        fail: (error) => {
+          const message = error?.errMsg || "定位失败，请授权后重试"
+          this.setData({ currentAddress: message })
+          if (!silent) {
+            wx.showToast({ title: message, icon: "none" })
+          }
+          reject(error)
+        },
+        complete: () => {
+          this.setData({ locationLoading: false })
+        }
+      })
+    })
   },
   async loadTodayStatus() {
     const studentId = app.globalData.loginUser?.id
@@ -288,6 +367,20 @@ Page({
     if (this.data.submittingAction) return
     const loginUser = app.globalData.loginUser || {}
     const type = this.data.checkInTime === "--:--" ? "IN" : "OUT"
+    if (this.data.signMode === "LOCATION") {
+      try {
+        await this.updateLocation()
+      } catch (error) {
+        return
+      }
+      if (this.data.currentDistance == null || this.data.currentDistance > this.data.allowedRadius) {
+        wx.showToast({
+          title: "当前位置不在签到范围内",
+          icon: "none"
+        })
+        return
+      }
+    }
     this.setData({ submittingAction: true })
     try {
       const result = await request({
@@ -296,7 +389,10 @@ Page({
         data: {
           studentId: loginUser.id,
           studentName: loginUser.name,
-          type
+          type,
+          longitude: this.data.currentLongitude,
+          latitude: this.data.currentLatitude,
+          address: this.data.currentAddress
         }
       })
       if (result?.code !== 1 && result?.code !== 200) {

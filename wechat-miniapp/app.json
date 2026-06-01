@@ -16,6 +16,14 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f7fa"
   },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于位置签到时校验是否在允许打卡范围内"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation"
+  ],
   "tabBar": {
     "color": "#909399",
     "selectedColor": "#2f7cf6",

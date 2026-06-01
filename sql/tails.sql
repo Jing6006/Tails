@@ -28,7 +28,17 @@ CREATE TABLE `attendance`  (
   `clazz_name` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '班级名称',
   `attendance_date` date NOT NULL COMMENT '考勤日期',
   `check_in_time` datetime NULL DEFAULT NULL COMMENT '签到时间',
+  `check_in_longitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签到经度',
+  `check_in_latitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签到纬度',
+  `check_in_address` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签到地址',
+  `check_in_distance` int NULL DEFAULT NULL COMMENT '签到距离(米)',
+  `check_in_result` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签到判定结果',
   `check_out_time` datetime NULL DEFAULT NULL COMMENT '签退时间',
+  `check_out_longitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签退经度',
+  `check_out_latitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签退纬度',
+  `check_out_address` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签退地址',
+  `check_out_distance` int NULL DEFAULT NULL COMMENT '签退距离(米)',
+  `check_out_result` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签退判定结果',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_student_date`(`student_id` ASC, `attendance_date` ASC) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 18 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '考勤记录表' ROW_FORMAT = Dynamic;
@@ -36,23 +46,23 @@ CREATE TABLE `attendance`  (
 -- ----------------------------
 -- Records of attendance
 -- ----------------------------
-INSERT INTO `attendance` VALUES (1, 28, 'student', NULL, '2026-03-14', '2026-03-14 19:47:30', '2026-03-14 20:26:25');
-INSERT INTO `attendance` VALUES (2, 28, 'student', NULL, '2026-03-16', '2026-03-16 20:54:47', NULL);
-INSERT INTO `attendance` VALUES (3, 28, 'student', NULL, '2026-03-17', '2026-03-17 19:18:14', '2026-03-17 20:22:44');
-INSERT INTO `attendance` VALUES (4, 28, 'student', NULL, '2026-03-18', '2026-03-18 10:23:57', NULL);
-INSERT INTO `attendance` VALUES (5, 28, 'student', NULL, '2026-03-20', '2026-03-20 15:45:57', '2026-03-20 19:24:32');
-INSERT INTO `attendance` VALUES (6, 28, '测试', NULL, '2026-03-23', '2026-03-23 08:56:07', NULL);
-INSERT INTO `attendance` VALUES (7, 28, '测试', NULL, '2026-03-25', '2026-03-25 17:47:30', '2026-03-25 19:29:36');
-INSERT INTO `attendance` VALUES (8, 1, '段誉', NULL, '2026-03-25', '2026-03-25 19:35:19', NULL);
-INSERT INTO `attendance` VALUES (9, 28, '测试', NULL, '2026-03-26', '2026-03-26 10:17:43', '2026-03-26 21:07:31');
-INSERT INTO `attendance` VALUES (10, 28, '测试', NULL, '2026-04-05', '2026-04-05 02:16:04', '2026-04-05 12:02:37');
-INSERT INTO `attendance` VALUES (11, 3, '未知学员', NULL, '2026-04-05', '2026-04-05 15:47:56', NULL);
-INSERT INTO `attendance` VALUES (12, 28, '测试', NULL, '2026-04-08', '2026-04-08 17:09:38', '2026-04-08 18:41:22');
-INSERT INTO `attendance` VALUES (13, 28, '测试', NULL, '2026-04-09', '2026-04-09 20:59:21', NULL);
-INSERT INTO `attendance` VALUES (14, 28, '测试', NULL, '2026-04-10', '2026-04-10 21:03:21', NULL);
-INSERT INTO `attendance` VALUES (15, 28, '测试', NULL, '2026-04-11', '2026-04-11 09:33:29', '2026-04-11 10:18:30');
-INSERT INTO `attendance` VALUES (16, 28, '测试', NULL, '2026-05-01', '2026-05-01 20:08:48', NULL);
-INSERT INTO `attendance` VALUES (17, 28, '测试', NULL, '2026-05-09', '2026-05-09 15:15:44', '2026-05-09 15:40:32');
+INSERT INTO `attendance` VALUES (1, 28, 'student', NULL, '2026-03-14', '2026-03-14 19:47:30', NULL, NULL, NULL, NULL, NULL, '2026-03-14 20:26:25', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (2, 28, 'student', NULL, '2026-03-16', '2026-03-16 20:54:47', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (3, 28, 'student', NULL, '2026-03-17', '2026-03-17 19:18:14', NULL, NULL, NULL, NULL, NULL, '2026-03-17 20:22:44', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (4, 28, 'student', NULL, '2026-03-18', '2026-03-18 10:23:57', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (5, 28, '测试', NULL, '2026-03-20', '2026-03-20 15:45:57', NULL, NULL, NULL, NULL, NULL, '2026-03-20 19:24:32', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (6, 28, '测试', NULL, '2026-03-23', '2026-03-23 08:56:07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (7, 28, '测试', NULL, '2026-03-25', '2026-03-25 17:47:30', NULL, NULL, NULL, NULL, NULL, '2026-03-25 19:29:36', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (8, 1, '段誉', NULL, '2026-03-25', '2026-03-25 19:35:19', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (9, 28, '测试', NULL, '2026-03-26', '2026-03-26 10:17:43', NULL, NULL, NULL, NULL, NULL, '2026-03-26 21:07:31', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (10, 28, '测试', NULL, '2026-04-05', '2026-04-05 02:16:04', NULL, NULL, NULL, NULL, NULL, '2026-04-05 12:02:37', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (11, 3, '未知学员', NULL, '2026-04-05', '2026-04-05 15:47:56', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (12, 28, '测试', NULL, '2026-04-08', '2026-04-08 17:09:38', NULL, NULL, NULL, NULL, NULL, '2026-04-08 18:41:22', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (13, 28, '测试', NULL, '2026-04-09', '2026-04-09 20:59:21', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (14, 28, '测试', NULL, '2026-04-10', '2026-04-10 21:03:21', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (15, 28, '测试', NULL, '2026-04-11', '2026-04-11 09:33:29', NULL, NULL, NULL, NULL, NULL, '2026-04-11 10:18:30', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (16, 28, '测试', NULL, '2026-05-01', '2026-05-01 20:08:48', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `attendance` VALUES (17, 28, '测试', NULL, '2026-05-09', '2026-05-09 15:15:44', NULL, NULL, NULL, NULL, NULL, '2026-05-09 15:40:32', NULL, NULL, NULL, NULL, NULL);
 
 -- ----------------------------
 -- Table structure for attendance_config
@@ -62,13 +72,20 @@ CREATE TABLE `attendance_config`  (
   `id` int UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
   `work_start_time` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '上班时间，如 09:00',
   `work_end_time` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '下班时间，如 18:00',
+  `sign_mode` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT 'TIME' COMMENT '签到模式：TIME/LOCATION',
+  `location_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签到点名称',
+  `location_address` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '签到点地址',
+  `longitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签到点经度',
+  `latitude` decimal(10, 6) NULL DEFAULT NULL COMMENT '签到点纬度',
+  `allowed_radius` int NULL DEFAULT 100 COMMENT '允许签到半径(米)',
+  `map_provider` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT 'AMAP' COMMENT '地图供应商',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 2 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '考勤配置表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of attendance_config
 -- ----------------------------
-INSERT INTO `attendance_config` VALUES (1, '09:00', '18:00');
+INSERT INTO `attendance_config` VALUES (1, '09:00', '18:00', 'TIME', NULL, NULL, NULL, NULL, 100, 'AMAP');
 
 -- ----------------------------
 -- Table structure for clazz
