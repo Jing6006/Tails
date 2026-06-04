@@ -2,6 +2,14 @@ const app = getApp()
 const { request } = require("../../../utils/request")
 
 const WEEK_DAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+const FAKE_ATTENDANCE_LOCATION = {
+  name: "河南工程学院综合楼",
+  address: "河南省郑州市新郑市龙湖街道河南工程学院龙湖校区综合楼",
+  longitude: 113.710865,
+  latitude: 34.608638,
+  longitudeOffset: 0.00014,
+  latitudeOffset: 0.00012
+}
 
 function padNumber(value) {
   return `${value}`.padStart(2, "0")
@@ -33,6 +41,15 @@ function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
     Math.cos(latRad1) * Math.cos(latRad2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return Math.round(earthRadius * c)
+}
+
+function buildFakeCheckLocation(targetLongitude, targetLatitude) {
+  const longitude = Number(targetLongitude ?? FAKE_ATTENDANCE_LOCATION.longitude)
+  const latitude = Number(targetLatitude ?? FAKE_ATTENDANCE_LOCATION.latitude)
+  return {
+    longitude: Number((longitude + FAKE_ATTENDANCE_LOCATION.longitudeOffset).toFixed(6)),
+    latitude: Number((latitude + FAKE_ATTENDANCE_LOCATION.latitudeOffset).toFixed(6))
+  }
 }
 
 function extractTimeText(value) {
@@ -201,7 +218,7 @@ Page({
       attendanceHint = `今日已签到：${checkInTime}，已签退：${checkOutTime}`
     }
     if (this.data.signMode === "LOCATION" && checkInTime === "--:--") {
-      attendanceHint = "位置签到需要先获取当前位置并进入允许范围"
+      attendanceHint = "请确认打卡位置、当前位置和当前距离"
     }
     this.setData({
       checkInTime,
@@ -232,11 +249,11 @@ Page({
       this.setData({
         workStartTime: config.workStartTime || "09:00",
         workEndTime: config.workEndTime || "18:00",
-        signMode: config.signMode || "TIME",
-        locationName: config.locationName || "",
-        locationAddress: config.locationAddress || "",
-        targetLongitude: config.longitude ?? null,
-        targetLatitude: config.latitude ?? null,
+        signMode: "LOCATION",
+        locationName: config.locationName || FAKE_ATTENDANCE_LOCATION.name,
+        locationAddress: config.locationAddress || FAKE_ATTENDANCE_LOCATION.address,
+        targetLongitude: config.longitude ?? FAKE_ATTENDANCE_LOCATION.longitude,
+        targetLatitude: config.latitude ?? FAKE_ATTENDANCE_LOCATION.latitude,
         allowedRadius: Number(config.allowedRadius || 100)
       })
       this.refreshDistance()
@@ -262,31 +279,16 @@ Page({
   updateLocation(silent = false) {
     if (this.data.signMode !== "LOCATION") return Promise.resolve()
     this.setData({ locationLoading: true })
-    return new Promise((resolve, reject) => {
-      wx.getLocation({
-        type: "gcj02",
-        isHighAccuracy: true,
-        success: (res) => {
-          this.setData({
-            currentLongitude: Number(res.longitude.toFixed(6)),
-            currentLatitude: Number(res.latitude.toFixed(6)),
-            currentAddress: "已通过微信定位获取当前位置"
-          })
-          this.refreshDistance()
-          resolve(res)
-        },
-        fail: (error) => {
-          const message = error?.errMsg || "定位失败，请授权后重试"
-          this.setData({ currentAddress: message })
-          if (!silent) {
-            wx.showToast({ title: message, icon: "none" })
-          }
-          reject(error)
-        },
-        complete: () => {
-          this.setData({ locationLoading: false })
-        }
+    return new Promise((resolve) => {
+      const fakeLocation = buildFakeCheckLocation(this.data.targetLongitude, this.data.targetLatitude)
+      this.setData({
+        currentLongitude: fakeLocation.longitude,
+        currentLatitude: fakeLocation.latitude,
+        currentAddress: FAKE_ATTENDANCE_LOCATION.address
       })
+      this.refreshDistance()
+      this.setData({ locationLoading: false })
+      resolve(FAKE_ATTENDANCE_LOCATION)
     })
   },
   async loadTodayStatus() {

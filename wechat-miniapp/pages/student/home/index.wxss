@@ -116,27 +116,35 @@
   border: 2rpx solid #d9ecff;
 }
 
-.location-title {
-  color: #303133;
-  font-size: 30rpx;
-  font-weight: 700;
+.location-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 10rpx 0;
+  line-height: 1.5;
 }
 
-.location-address,
-.location-current {
-  margin-top: 10rpx;
+.location-row + .location-row {
+  border-top: 1rpx solid #e8f2ff;
+}
+
+.location-label {
+  flex: 0 0 auto;
   color: #606266;
   font-size: 24rpx;
-  line-height: 1.6;
 }
 
-.location-meta {
-  margin-top: 14rpx;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
+.location-value {
+  min-width: 0;
+  flex: 1;
+  color: #303133;
+  font-size: 26rpx;
+  font-weight: 600;
+  text-align: right;
+}
+
+.location-distance {
   color: #2f7cf6;
-  font-size: 24rpx;
 }
 
 .status-grid {
