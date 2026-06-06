@@ -2,15 +2,6 @@ const app = getApp()
 const { request } = require("../../../utils/request")
 
 const WEEK_DAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-const FAKE_ATTENDANCE_LOCATION = {
-  name: "河南工程学院综合楼",
-  address: "河南省郑州市新郑市龙湖街道河南工程学院龙湖校区综合楼",
-  longitude: 113.710865,
-  latitude: 34.608638,
-  longitudeOffset: 0.00014,
-  latitudeOffset: 0.00012
-}
-
 function padNumber(value) {
   return `${value}`.padStart(2, "0")
 }
@@ -43,13 +34,62 @@ function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
   return Math.round(earthRadius * c)
 }
 
-function buildFakeCheckLocation(targetLongitude, targetLatitude) {
-  const longitude = Number(targetLongitude ?? FAKE_ATTENDANCE_LOCATION.longitude)
-  const latitude = Number(targetLatitude ?? FAKE_ATTENDANCE_LOCATION.latitude)
-  return {
-    longitude: Number((longitude + FAKE_ATTENDANCE_LOCATION.longitudeOffset).toFixed(6)),
-    latitude: Number((latitude + FAKE_ATTENDANCE_LOCATION.latitudeOffset).toFixed(6))
+const GCJ_A = 6378245.0
+const GCJ_EE = 0.00669342162296594323
+
+function outOfChina(lng, lat) {
+  return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
+}
+
+function transformLat(lng, lat) {
+  let ret = -100.0 + 2.0 * lng + 3.0 * lat + 0.2 * lat * lat + 0.1 * lng * lat + 0.2 * Math.sqrt(Math.abs(lng))
+  ret += (20.0 * Math.sin(6.0 * lng * Math.PI) + 20.0 * Math.sin(2.0 * lng * Math.PI)) * 2.0 / 3.0
+  ret += (20.0 * Math.sin(lat * Math.PI) + 40.0 * Math.sin(lat / 3.0 * Math.PI)) * 2.0 / 3.0
+  ret += (160.0 * Math.sin(lat / 12.0 * Math.PI) + 320 * Math.sin(lat * Math.PI / 30.0)) * 2.0 / 3.0
+  return ret
+}
+
+function transformLng(lng, lat) {
+  let ret = 300.0 + lng + 2.0 * lat + 0.1 * lng * lng + 0.1 * lng * lat + 0.1 * Math.sqrt(Math.abs(lng))
+  ret += (20.0 * Math.sin(6.0 * lng * Math.PI) + 20.0 * Math.sin(2.0 * lng * Math.PI)) * 2.0 / 3.0
+  ret += (20.0 * Math.sin(lng * Math.PI) + 40.0 * Math.sin(lng / 3.0 * Math.PI)) * 2.0 / 3.0
+  ret += (150.0 * Math.sin(lng / 12.0 * Math.PI) + 300.0 * Math.sin(lng / 30.0 * Math.PI)) * 2.0 / 3.0
+  return ret
+}
+
+function wgs84ToGcj02(lng, lat) {
+  const lon = Number(lng)
+  const latitude = Number(lat)
+  if (Number.isNaN(lon) || Number.isNaN(latitude) || outOfChina(lon, latitude)) {
+    return { longitude: lon, latitude }
   }
+  let dLat = transformLat(lon - 105.0, latitude - 35.0)
+  let dLng = transformLng(lon - 105.0, latitude - 35.0)
+  const radLat = latitude / 180.0 * Math.PI
+  let magic = Math.sin(radLat)
+  magic = 1 - GCJ_EE * magic * magic
+  const sqrtMagic = Math.sqrt(magic)
+  dLat = (dLat * 180.0) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * Math.PI)
+  dLng = (dLng * 180.0) / (GCJ_A / sqrtMagic * Math.cos(radLat) * Math.PI)
+  return {
+    longitude: Number((lon + dLng).toFixed(6)),
+    latitude: Number((latitude + dLat).toFixed(6))
+  }
+}
+
+function chooseNearestCheckLocation(rawLongitude, rawLatitude, targetLongitude, targetLatitude) {
+  const raw = {
+    longitude: Number(Number(rawLongitude).toFixed(6)),
+    latitude: Number(Number(rawLatitude).toFixed(6))
+  }
+  const rawDistance = calculateDistanceMeters(raw.latitude, raw.longitude, targetLatitude, targetLongitude)
+  const gcj = wgs84ToGcj02(raw.longitude, raw.latitude)
+  const gcjDistance = calculateDistanceMeters(gcj.latitude, gcj.longitude, targetLatitude, targetLongitude)
+
+  if (gcjDistance != null && (rawDistance == null || gcjDistance < rawDistance)) {
+    return { ...gcj, distance: gcjDistance, coordinateType: "WGS84_TO_GCJ02", raw, rawDistance, gcj, gcjDistance }
+  }
+  return { ...raw, distance: rawDistance, coordinateType: "GCJ02", raw, rawDistance, gcj, gcjDistance }
 }
 
 function extractTimeText(value) {
@@ -155,6 +195,7 @@ Page({
     currentLatitude: null,
     currentAddress: "未获取定位",
     currentDistance: null,
+    locationDebug: "",
     locationLoading: false,
     noticeLoading: true,
     latestNotice: null,
@@ -249,11 +290,11 @@ Page({
       this.setData({
         workStartTime: config.workStartTime || "09:00",
         workEndTime: config.workEndTime || "18:00",
-        signMode: "LOCATION",
-        locationName: config.locationName || FAKE_ATTENDANCE_LOCATION.name,
-        locationAddress: config.locationAddress || FAKE_ATTENDANCE_LOCATION.address,
-        targetLongitude: config.longitude ?? FAKE_ATTENDANCE_LOCATION.longitude,
-        targetLatitude: config.latitude ?? FAKE_ATTENDANCE_LOCATION.latitude,
+        signMode: config.signMode || "TIME",
+        locationName: config.locationName || "未配置打卡点",
+        locationAddress: config.locationAddress || "",
+        targetLongitude: config.longitude ?? null,
+        targetLatitude: config.latitude ?? null,
         allowedRadius: Number(config.allowedRadius || 100)
       })
       this.refreshDistance()
@@ -279,16 +320,55 @@ Page({
   updateLocation(silent = false) {
     if (this.data.signMode !== "LOCATION") return Promise.resolve()
     this.setData({ locationLoading: true })
-    return new Promise((resolve) => {
-      const fakeLocation = buildFakeCheckLocation(this.data.targetLongitude, this.data.targetLatitude)
-      this.setData({
-        currentLongitude: fakeLocation.longitude,
-        currentLatitude: fakeLocation.latitude,
-        currentAddress: FAKE_ATTENDANCE_LOCATION.address
+    return new Promise((resolve, reject) => {
+      wx.getLocation({
+        type: "gcj02",
+        isHighAccuracy: true,
+        success: (res) => {
+          const checkLocation = chooseNearestCheckLocation(
+            res.longitude,
+            res.latitude,
+            this.data.targetLongitude,
+            this.data.targetLatitude
+          )
+          this.setData({
+            currentLongitude: checkLocation.longitude,
+            currentLatitude: checkLocation.latitude,
+            currentDistance: checkLocation.distance,
+            currentAddress: `当前位置 ${checkLocation.longitude}, ${checkLocation.latitude}`,
+            locationDebug: `目标 ${this.data.targetLongitude},${this.data.targetLatitude}｜原始 ${checkLocation.raw.longitude},${checkLocation.raw.latitude} ${checkLocation.rawDistance}米｜转换 ${checkLocation.gcj.longitude},${checkLocation.gcj.latitude} ${checkLocation.gcjDistance}米｜采用 ${checkLocation.coordinateType}`
+          })
+          console.log("attendance location debug", {
+            target: {
+              longitude: this.data.targetLongitude,
+              latitude: this.data.targetLatitude
+            },
+            raw: checkLocation.raw,
+            rawDistance: checkLocation.rawDistance,
+            gcj: checkLocation.gcj,
+            gcjDistance: checkLocation.gcjDistance,
+            selected: {
+              longitude: checkLocation.longitude,
+              latitude: checkLocation.latitude,
+              distance: checkLocation.distance,
+              coordinateType: checkLocation.coordinateType
+            }
+          })
+          resolve(checkLocation)
+        },
+        fail: (error) => {
+          if (!silent) {
+            wx.showToast({
+              title: error?.errMsg || "定位失败，请开启位置权限",
+              icon: "none"
+            })
+          }
+          reject(error)
+        },
+        complete: () => {
+          this.setData({ locationLoading: false })
+        }
       })
-      this.refreshDistance()
-      this.setData({ locationLoading: false })
-      resolve(FAKE_ATTENDANCE_LOCATION)
     })
   },
   async loadTodayStatus() {

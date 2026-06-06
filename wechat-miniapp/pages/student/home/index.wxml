@@ -18,11 +18,11 @@
       <view wx:if="{{signMode === 'LOCATION'}}" class="location-panel">
         <view class="location-row">
           <text class="location-label">打卡位置</text>
-          <text class="location-value">{{locationName || '河南工程学院综合楼'}}</text>
+          <text class="location-value">{{locationName || '未配置打卡点'}}</text>
         </view>
         <view class="location-row">
           <text class="location-label">当前位置</text>
-          <text class="location-value">{{currentAddress || '河南省郑州市新郑市龙湖街道河南工程学院龙湖校区综合楼'}}</text>
+          <text class="location-value">{{currentAddress || '未获取当前位置'}}</text>
         </view>
         <view class="location-row">
           <text class="location-label">当前距离</text>
