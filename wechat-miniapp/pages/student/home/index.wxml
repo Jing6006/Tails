@@ -32,11 +32,11 @@
 
       <view class="status-grid">
         <view class="status-card-item">
-          <view class="status-label">规定上班</view>
+          <view class="status-label">规定签到时间</view>
           <view class="status-value">{{workStartTime}}</view>
         </view>
         <view class="status-card-item">
-          <view class="status-label">规定下班</view>
+          <view class="status-label">规定签退时间</view>
           <view class="status-value">{{workEndTime}}</view>
         </view>
         <view class="status-card-item">
