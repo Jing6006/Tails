@@ -28,6 +28,10 @@
           <text class="location-label">当前距离</text>
           <text class="location-value location-distance">{{locationLoading ? '正在获取定位' : (currentDistance === null ? '未获取距离' : ('距打卡点 ' + currentDistance + ' 米'))}}</text>
         </view>
+        <view class="location-debug">{{locationDebug}}</view>
+        <button wx:if="{{showDevtoolsLocationPicker}}" class="location-picker-btn" size="mini" bindtap="chooseDevtoolsLocation">
+          开发工具选当前位置
+        </button>
       </view>
 
       <view class="status-grid">

@@ -147,6 +147,26 @@
   color: #2f7cf6;
 }
 
+.location-debug {
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #e8f2ff;
+  color: #909399;
+  font-size: 22rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.location-picker-btn {
+  margin-top: 16rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  border-radius: 8rpx;
+  color: #2f7cf6;
+  background: #eef6ff;
+  font-size: 24rpx;
+}
+
 .status-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -77,19 +77,44 @@ function wgs84ToGcj02(lng, lat) {
   }
 }
 
-function chooseNearestCheckLocation(rawLongitude, rawLatitude, targetLongitude, targetLatitude) {
-  const raw = {
-    longitude: Number(Number(rawLongitude).toFixed(6)),
-    latitude: Number(Number(rawLatitude).toFixed(6))
-  }
-  const rawDistance = calculateDistanceMeters(raw.latitude, raw.longitude, targetLatitude, targetLongitude)
-  const gcj = wgs84ToGcj02(raw.longitude, raw.latitude)
-  const gcjDistance = calculateDistanceMeters(gcj.latitude, gcj.longitude, targetLatitude, targetLongitude)
+function getWxLocationByType(type) {
+  return new Promise((resolve, reject) => {
+    wx.getLocation({
+      type,
+      isHighAccuracy: true,
+      highAccuracyExpireTime: 6000,
+      success: (res) => {
+        resolve({
+          type,
+          longitude: res.longitude,
+          latitude: res.latitude,
+          accuracy: res.accuracy
+        })
+      },
+      fail: reject
+    })
+  })
+}
 
-  if (gcjDistance != null && (rawDistance == null || gcjDistance < rawDistance)) {
-    return { ...gcj, distance: gcjDistance, coordinateType: "WGS84_TO_GCJ02", raw, rawDistance, gcj, gcjDistance }
+async function resolveAmapAddress(longitude, latitude) {
+  try {
+    const result = await request({
+      url: "/mobile/attendance/regeo",
+      data: { longitude, latitude },
+      silentError: true
+    })
+    return typeof result?.data === "string" ? result.data : ""
+  } catch (error) {
+    return ""
   }
-  return { ...raw, distance: rawDistance, coordinateType: "GCJ02", raw, rawDistance, gcj, gcjDistance }
+}
+
+function isDevtoolsRuntime() {
+  try {
+    return wx.getSystemInfoSync()?.platform === "devtools"
+  } catch (error) {
+    return false
+  }
 }
 
 function extractTimeText(value) {
@@ -193,10 +218,12 @@ Page({
     allowedRadius: 100,
     currentLongitude: null,
     currentLatitude: null,
+    currentCoordinateType: "",
     currentAddress: "未获取定位",
     currentDistance: null,
     locationDebug: "",
     locationLoading: false,
+    showDevtoolsLocationPicker: false,
     noticeLoading: true,
     latestNotice: null,
     noticeList: [],
@@ -210,6 +237,7 @@ Page({
     this.setData({
       displayName: app.globalData.loginUser?.name || app.globalData.loginUser?.username || "同学"
     })
+    this.setData({ showDevtoolsLocationPicker: isDevtoolsRuntime() })
     this.loadPageData()
   },
   onHide() {
@@ -317,58 +345,105 @@ Page({
     )
     this.setData({ currentDistance: distance })
   },
-  updateLocation(silent = false) {
-    if (this.data.signMode !== "LOCATION") return Promise.resolve()
-    this.setData({ locationLoading: true })
-    return new Promise((resolve, reject) => {
-      wx.getLocation({
-        type: "gcj02",
-        isHighAccuracy: true,
-        success: (res) => {
-          const checkLocation = chooseNearestCheckLocation(
-            res.longitude,
-            res.latitude,
-            this.data.targetLongitude,
-            this.data.targetLatitude
-          )
-          this.setData({
-            currentLongitude: checkLocation.longitude,
-            currentLatitude: checkLocation.latitude,
-            currentDistance: checkLocation.distance,
-            currentAddress: `当前位置 ${checkLocation.longitude}, ${checkLocation.latitude}`,
-            locationDebug: `目标 ${this.data.targetLongitude},${this.data.targetLatitude}｜原始 ${checkLocation.raw.longitude},${checkLocation.raw.latitude} ${checkLocation.rawDistance}米｜转换 ${checkLocation.gcj.longitude},${checkLocation.gcj.latitude} ${checkLocation.gcjDistance}米｜采用 ${checkLocation.coordinateType}`
-          })
-          console.log("attendance location debug", {
-            target: {
-              longitude: this.data.targetLongitude,
-              latitude: this.data.targetLatitude
-            },
-            raw: checkLocation.raw,
-            rawDistance: checkLocation.rawDistance,
-            gcj: checkLocation.gcj,
-            gcjDistance: checkLocation.gcjDistance,
-            selected: {
-              longitude: checkLocation.longitude,
-              latitude: checkLocation.latitude,
-              distance: checkLocation.distance,
-              coordinateType: checkLocation.coordinateType
-            }
-          })
-          resolve(checkLocation)
-        },
-        fail: (error) => {
-          if (!silent) {
-            wx.showToast({
-              title: error?.errMsg || "定位失败，请开启位置权限",
-              icon: "none"
-            })
-          }
-          reject(error)
-        },
-        complete: () => {
-          this.setData({ locationLoading: false })
-        }
+  async updateLocation(silent = false) {
+    if (this.data.signMode !== "LOCATION") return null
+    this.setData({
+      locationLoading: true,
+      currentLongitude: null,
+      currentLatitude: null,
+      currentDistance: null,
+      currentCoordinateType: "",
+      currentAddress: "正在获取当前位置",
+      locationDebug: ""
+    })
+    try {
+      const targetLongitude = Number(this.data.targetLongitude)
+      const targetLatitude = Number(this.data.targetLatitude)
+      if (!Number.isFinite(targetLongitude) || !Number.isFinite(targetLatitude)) {
+        throw new Error("管理员尚未配置有效打卡位置")
+      }
+
+      let source = await getWxLocationByType("gcj02").catch(() => null)
+      let coordinateType = "GCJ02"
+      let longitude = Number(source?.longitude)
+      let latitude = Number(source?.latitude)
+
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+        source = await getWxLocationByType("wgs84")
+        const converted = wgs84ToGcj02(source.longitude, source.latitude)
+        longitude = Number(converted.longitude)
+        latitude = Number(converted.latitude)
+        coordinateType = "WGS84_TO_GCJ02"
+      }
+
+      const checkLocation = {
+        longitude: Number(longitude.toFixed(6)),
+        latitude: Number(latitude.toFixed(6)),
+        coordinateType
+      }
+      checkLocation.distance = calculateDistanceMeters(
+        checkLocation.latitude,
+        checkLocation.longitude,
+        targetLatitude,
+        targetLongitude
+      )
+      const amapAddress = await resolveAmapAddress(checkLocation.longitude, checkLocation.latitude)
+
+      this.setData({
+        currentLongitude: checkLocation.longitude,
+        currentLatitude: checkLocation.latitude,
+        currentDistance: checkLocation.distance,
+        currentCoordinateType: checkLocation.coordinateType,
+        currentAddress: amapAddress || `当前位置 ${checkLocation.longitude}, ${checkLocation.latitude}`,
+        locationDebug: `微信定位 ${source.type}，高德解析，采用 ${checkLocation.coordinateType}，距离 ${checkLocation.distance} 米`
       })
+      return checkLocation
+    } catch (error) {
+      this.setData({
+        currentAddress: "定位失败",
+        locationDebug: error?.errMsg || error?.message || "wx.getLocation failed"
+      })
+      if (!silent) {
+        wx.showToast({
+          title: error?.errMsg || error?.message || "定位失败，请开启位置权限",
+          icon: "none"
+        })
+      }
+      throw error
+    } finally {
+      this.setData({ locationLoading: false })
+    }
+  },
+  chooseDevtoolsLocation() {
+    if (!isDevtoolsRuntime()) return
+    const targetLongitude = Number(this.data.targetLongitude)
+    const targetLatitude = Number(this.data.targetLatitude)
+    wx.chooseLocation({
+      longitude: Number.isFinite(targetLongitude) ? targetLongitude : undefined,
+      latitude: Number.isFinite(targetLatitude) ? targetLatitude : undefined,
+      success: async (res) => {
+        const longitude = Number(res.longitude)
+        const latitude = Number(res.latitude)
+        if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+          wx.showToast({
+            title: "请选择有效位置",
+            icon: "none"
+          })
+          return
+        }
+        const distance = calculateDistanceMeters(latitude, longitude, targetLatitude, targetLongitude)
+        const fixedLongitude = Number(longitude.toFixed(6))
+        const fixedLatitude = Number(latitude.toFixed(6))
+        const amapAddress = await resolveAmapAddress(fixedLongitude, fixedLatitude)
+        this.setData({
+          currentLongitude: fixedLongitude,
+          currentLatitude: fixedLatitude,
+          currentDistance: distance,
+          currentCoordinateType: "GCJ02",
+          currentAddress: amapAddress || res.name || res.address || `当前位置 ${fixedLongitude}, ${fixedLatitude}`,
+          locationDebug: `开发工具选点，高德解析，采用 GCJ02，距离 ${distance} 米`
+        })
+      }
     })
   },
   async loadTodayStatus() {
@@ -474,6 +549,7 @@ Page({
           type,
           longitude: this.data.currentLongitude,
           latitude: this.data.currentLatitude,
+          coordinateType: this.data.currentCoordinateType || "GCJ02",
           address: this.data.currentAddress
         }
       })
