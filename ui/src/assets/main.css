@@ -1,0 +1,121 @@
+/**
+ * Serif Design System — 全局基础样式
+ *
+ * 引入顺序应为：element-plus.css → tokens.css → typography.css → main.css（本文件）
+ * 仅在此文件做：reset、body、滚动条、链接、Element Plus 图标兜底。
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--leading-relaxed);
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 大标题默认使用衬线 */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-serif);
+  color: var(--color-foreground);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-snug);
+  font-weight: 400;
+}
+
+h1 {
+  font-size: var(--font-size-3xl);
+}
+h2 {
+  font-size: var(--font-size-2xl);
+}
+h3 {
+  font-size: var(--font-size-xl);
+  font-weight: 500;
+}
+h4 {
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+}
+
+p {
+  line-height: var(--leading-relaxed);
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: none;
+  transition: color var(--duration-base) var(--ease-out);
+}
+
+a:hover {
+  color: var(--color-accent-secondary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+/* 选区色 */
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-foreground);
+}
+
+/* 滚动条：极细、暖灰 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
+
+/* Element Plus 图标兜底 */
+.el-icon {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1em;
+  fill: currentColor;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.el-icon svg {
+  width: 1em;
+  height: 1em;
+  display: block;
+}

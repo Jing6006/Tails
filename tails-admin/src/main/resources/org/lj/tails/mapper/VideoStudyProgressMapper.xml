@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.lj.tails.mapper.VideoStudyProgressMapper">
+    <insert id="upsert" parameterType="org.lj.tails.pojo.VideoStudyProgress">
+        insert into sys_video_study_progress(
+            video_id,
+            student_user_id,
+            last_position_seconds,
+            max_position_seconds,
+            duration_seconds,
+            completed,
+            completed_at,
+            last_study_at,
+            create_time,
+            update_time
+        ) values (
+            #{videoId},
+            #{studentUserId},
+            #{lastPositionSeconds},
+            #{maxPositionSeconds},
+            #{durationSeconds},
+            #{completed},
+            #{completedAt},
+            #{lastStudyAt},
+            now(),
+            now()
+        )
+        on duplicate key update
+            last_position_seconds = values(last_position_seconds),
+            max_position_seconds = greatest(ifnull(max_position_seconds, 0), values(max_position_seconds)),
+            duration_seconds = greatest(ifnull(duration_seconds, 0), values(duration_seconds)),
+            completed = case
+                when completed = 1 or values(completed) = 1 then 1
+                else 0
+            end,
+            completed_at = case
+                when completed_at is not null then completed_at
+                when values(completed) = 1 then values(completed_at)
+                else null
+            end,
+            last_study_at = greatest(ifnull(last_study_at, '1970-01-01 00:00:00'), values(last_study_at)),
+            update_time = now()
+    </insert>
+
+    <insert id="resetByStudentAndVideo" parameterType="org.lj.tails.pojo.VideoStudyProgress">
+        insert into sys_video_study_progress(
+            video_id,
+            student_user_id,
+            last_position_seconds,
+            max_position_seconds,
+            duration_seconds,
+            completed,
+            completed_at,
+            last_study_at,
+            create_time,
+            update_time
+        ) values (
+            #{videoId},
+            #{studentUserId},
+            0,
+            0,
+            #{durationSeconds},
+            0,
+            null,
+            #{lastStudyAt},
+            now(),
+            now()
+        )
+        on duplicate key update
+            last_position_seconds = 0,
+            max_position_seconds = 0,
+            duration_seconds = greatest(ifnull(duration_seconds, 0), values(duration_seconds)),
+            completed = 0,
+            completed_at = null,
+            last_study_at = values(last_study_at),
+            update_time = now()
+    </insert>
+
+    <select id="getByStudentAndVideo" resultType="org.lj.tails.pojo.VideoStudyProgress">
+        select
+            id,
+            video_id as videoId,
+            student_user_id as studentUserId,
+            last_position_seconds as lastPositionSeconds,
+            max_position_seconds as maxPositionSeconds,
+            duration_seconds as durationSeconds,
+            completed,
+            completed_at as completedAt,
+            last_study_at as lastStudyAt,
+            create_time as createTime,
+            update_time as updateTime
+        from sys_video_study_progress
+        where student_user_id = #{studentUserId}
+          and video_id = #{videoId}
+        limit 1
+    </select>
+
+    <select id="listByStudentAndVideoIds" resultType="org.lj.tails.pojo.VideoStudyProgress">
+        select
+            id,
+            video_id as videoId,
+            student_user_id as studentUserId,
+            last_position_seconds as lastPositionSeconds,
+            max_position_seconds as maxPositionSeconds,
+            duration_seconds as durationSeconds,
+            completed,
+            completed_at as completedAt,
+            last_study_at as lastStudyAt,
+            create_time as createTime,
+            update_time as updateTime
+        from sys_video_study_progress
+        where student_user_id = #{studentUserId}
+          and video_id in
+          <foreach collection="videoIds" item="videoId" open="(" separator="," close=")">
+              #{videoId}
+          </foreach>
+    </select>
+
+    <select id="listAdminSummaryByVideoIds" resultType="org.lj.tails.pojo.VideoAdminProgressSummaryVO">
+        select
+            vsp.video_id as videoId,
+            count(*) as learnerCount,
+            sum(case when vsp.max_position_seconds > 0 or vsp.completed = 1 then 1 else 0 end) as startedCount,
+            sum(case when vsp.completed = 1 then 1 else 0 end) as completedCount,
+            round(avg(
+                case
+                    when coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0) > 0 then least(
+                        100,
+                        (case
+                            when vsp.completed = 1 then coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0)
+                            else greatest(ifnull(vsp.max_position_seconds, 0), 0)
+                        end) * 100.0 / coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0)
+                    )
+                    else 0
+                end
+            ), 1) as avgProgressPercent,
+            max(vsp.last_study_at) as lastStudyAt
+        from sys_video_study_progress vsp
+        left join sys_video_info svi on vsp.video_id = svi.id
+        where vsp.video_id in
+          <foreach collection="videoIds" item="videoId" open="(" separator="," close=")">
+              #{videoId}
+          </foreach>
+        group by vsp.video_id
+    </select>
+
+    <select id="pageAdminProgress" resultType="org.lj.tails.pojo.VideoAdminProgressRowVO">
+        select
+            vsp.student_user_id as studentId,
+            s.name as studentName,
+            ifnull(vsp.last_position_seconds, 0) as lastPositionSeconds,
+            greatest(
+                ifnull(vsp.max_position_seconds, 0),
+                case
+                    when vsp.completed = 1 then coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0)
+                    else 0
+                end
+            ) as maxPositionSeconds,
+            coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0) as durationSeconds,
+            case
+                when vsp.completed = 1 then 100
+                when coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0) > 0 then least(
+                    99,
+                    round(greatest(ifnull(vsp.max_position_seconds, 0), 0) * 100.0 / coalesce(nullif(vsp.duration_seconds, 0), svi.video_duration, 0))
+                )
+                else 0
+            end as progressPercent,
+            vsp.completed as completed,
+            vsp.last_study_at as lastStudyAt
+        from sys_video_study_progress vsp
+        left join student s on vsp.student_user_id = s.id
+        left join sys_video_info svi on vsp.video_id = svi.id
+        where vsp.video_id = #{videoId}
+        order by vsp.last_study_at desc, vsp.max_position_seconds desc, vsp.student_user_id desc
+    </select>
+</mapper>

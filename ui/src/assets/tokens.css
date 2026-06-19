@@ -1,0 +1,287 @@
+/**
+ * Serif Design System — 设计令牌
+ *
+ * 风格：编辑式衬线（Playfair Display 大标题 + Source Sans 3 正文 + IBM Plex Mono 小型大写）
+ * 色板：象牙背景 (#FAFAF8) · 富黑文字 (#1A1A1A) · 鎏金强调 (#B8860B)
+ *
+ * 引入顺序：element-plus 默认样式 → tokens.css（本文件）→ typography.css → main.css
+ * 修改任何 token 前请确认是否会影响 Element Plus 组件视觉一致性。
+ */
+
+:root {
+  /* ============ Color tokens ============ */
+  --color-background: #fafaf8;          /* 象牙底 · 主画布 */
+  --color-foreground: #1a1a1a;          /* 富黑 · 主文本 */
+  --color-muted: #f5f3f0;               /* 次级表面 / 卡片底 */
+  --color-muted-foreground: #6b6b6b;    /* 次级文本 · 暖灰 */
+  --color-subtle-foreground: #8a8a8a;   /* 辅助文本 · 更弱 */
+  --color-accent: #b8860b;              /* 鎏金 · 强调 */
+  --color-accent-secondary: #d4a84b;    /* 浅金 · hover / 渐变 */
+  --color-accent-soft: rgba(184, 134, 11, 0.08); /* 金色 6%-8% 背景晕染 */
+  --color-accent-foreground: #ffffff;   /* 金色按钮上的文字 */
+  --color-border: #e8e4df;              /* 暖灰细线 */
+  --color-border-strong: #d8d2c8;       /* hover 描边 */
+  --color-card: #ffffff;                /* 卡片纯白 */
+  --color-ring: #b8860b;                /* 焦点环 */
+  --color-danger: #b03434;
+  --color-success: #5e7a3a;
+  --color-warning: #b8860b;
+
+  /* ============ Typography tokens ============ */
+  --font-serif: "Playfair Display", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", "Fira Code", "Cascadia Code",
+    "Consolas", monospace;
+
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 15px;
+  --font-size-lg: 17px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-3xl: 32px;
+  --font-size-4xl: 40px;
+  --font-size-5xl: 56px;
+  --font-size-6xl: 72px;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.75;
+
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.05em;
+  --tracking-caps: 0.15em;
+
+  /* ============ Spacing & layout ============ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  --container-narrow: 720px;
+  --container-base: 1040px;
+  --container-wide: 1280px;
+
+  /* ============ Radius ============ */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* ============ Shadows · 极克制 ============ */
+  --shadow-sm: 0 1px 2px rgba(26, 26, 26, 0.04);
+  --shadow-md: 0 4px 12px rgba(26, 26, 26, 0.06);
+  --shadow-lg: 0 8px 24px rgba(26, 26, 26, 0.08);
+  --shadow-accent: 0 4px 16px rgba(184, 134, 11, 0.18);
+
+  /* ============ Motion ============ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ============ Element Plus 主题覆盖 ============
+     这些变量是 Element Plus 全局 token，覆盖后大部分组件会自动跟随。
+     仅覆盖会影响品牌色与排版的关键值；交互细节再通过组件级 :deep 微调。 */
+  --el-color-primary: #b8860b;
+  --el-color-primary-light-3: #c69a36;
+  --el-color-primary-light-5: #d4ae62;
+  --el-color-primary-light-7: #e3c794;
+  --el-color-primary-light-8: #ebd5ad;
+  --el-color-primary-light-9: #f4e6ca;
+  --el-color-primary-dark-2: #8e6808;
+
+  --el-color-success: #5e7a3a;
+  --el-color-warning: #b8860b;
+  --el-color-danger: #b03434;
+  --el-color-error: #b03434;
+  --el-color-info: #6b6b6b;
+
+  --el-text-color-primary: #1a1a1a;
+  --el-text-color-regular: #1a1a1a;
+  --el-text-color-secondary: #6b6b6b;
+  --el-text-color-placeholder: #a8a8a8;
+  --el-text-color-disabled: #c7c7c7;
+
+  --el-border-color: #e8e4df;
+  --el-border-color-light: #ece8e2;
+  --el-border-color-lighter: #f0ece6;
+  --el-border-color-extra-light: #f5f3f0;
+  --el-border-color-dark: #d8d2c8;
+  --el-border-color-darker: #c7c0b3;
+  --el-border-color-hover: #b8860b;
+
+  --el-fill-color: #f5f3f0;
+  --el-fill-color-light: #faf8f4;
+  --el-fill-color-lighter: #fcfbf8;
+  --el-fill-color-extra-light: #fefdfa;
+  --el-fill-color-blank: #ffffff;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #fafaf8;
+  --el-bg-color-overlay: #ffffff;
+
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: 14px;
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-border-radius-round: 999px;
+
+  --el-box-shadow: var(--shadow-md);
+  --el-box-shadow-light: var(--shadow-sm);
+  --el-box-shadow-lighter: var(--shadow-sm);
+  --el-box-shadow-dark: var(--shadow-lg);
+}
+
+/* ============ Element Plus 组件级微调 ============
+   这些覆盖让 Element Plus 在视觉细节上更贴近 Serif 编辑风。 */
+
+/* 按钮：细致一点、字距更优雅 */
+.el-button {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: all var(--duration-base) var(--ease-out);
+}
+
+.el-button--primary {
+  box-shadow: var(--shadow-sm);
+}
+
+.el-button--primary:hover {
+  background-color: var(--color-accent-secondary);
+  border-color: var(--color-accent-secondary);
+  box-shadow: var(--shadow-accent);
+  transform: translateY(-1px);
+}
+
+.el-button--primary:active {
+  transform: translateY(0);
+}
+
+.el-button.is-link {
+  font-weight: 500;
+}
+
+/* 输入框：金色聚焦环 */
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 2px var(--color-accent-soft),
+    inset 0 0 0 1px var(--color-accent) !important;
+}
+
+/* 卡片：去掉默认厚阴影，改细线 */
+.el-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.el-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.el-card__header {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-serif);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--tracking-tight);
+}
+
+.el-card__body {
+  padding: 22px;
+}
+
+/* 表格：编辑式细线 */
+.el-table {
+  --el-table-border-color: var(--color-border);
+  --el-table-header-bg-color: var(--color-muted);
+  --el-table-row-hover-bg-color: var(--color-accent-soft);
+}
+
+.el-table th.el-table__cell {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+/* 分页：去重 */
+.el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--color-accent) !important;
+  color: var(--color-accent-foreground) !important;
+}
+
+/* 标签：去糖 */
+.el-tag {
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* 弹窗：去除厚重感 */
+.el-dialog {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.el-dialog__header {
+  border-bottom: 1px solid var(--color-border);
+  padding: 20px 24px;
+}
+
+.el-dialog__title {
+  font-family: var(--font-serif);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-foreground);
+}
+
+.el-dialog__body {
+  padding: 24px;
+}
+
+.el-dialog__footer {
+  border-top: 1px solid var(--color-border);
+  padding: 16px 24px;
+}
+
+/* Tabs：金色下划线 */
+.el-tabs__active-bar {
+  background-color: var(--color-accent) !important;
+}
+
+.el-tabs__item.is-active {
+  color: var(--color-foreground) !important;
+}
+
+.el-tabs__item:hover {
+  color: var(--color-accent) !important;
+}
+
+/* Switch：金色 */
+.el-switch.is-checked .el-switch__core {
+  background-color: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+}
+
+/* Notification / Message：去糖 */
+.el-message {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}

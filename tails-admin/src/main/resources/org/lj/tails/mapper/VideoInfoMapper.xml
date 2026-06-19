@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.lj.tails.mapper.VideoInfoMapper">
+    <insert id="insert" parameterType="org.lj.tails.pojo.VideoInfo">
+        insert into sys_video_info(
+            video_title,
+            category_id,
+            video_oss_url,
+            cover_url,
+            video_duration,
+            file_size,
+            upload_user_id,
+            upload_time,
+            status,
+            del_flag
+        ) values (
+            #{videoTitle},
+            #{categoryId},
+            #{videoOssUrl},
+            #{coverUrl},
+            #{videoDuration},
+            #{fileSize},
+            #{uploadUserId},
+            #{uploadTime},
+            #{status},
+            #{delFlag}
+        )
+    </insert>
+
+    <select id="pageAdmin" resultType="org.lj.tails.pojo.VideoAdminPageVO">
+        select
+            svi.id,
+            svi.video_title as videoTitle,
+            svi.category_id as categoryId,
+            svc.category_name as categoryName,
+            svi.video_oss_url as videoOssUrl,
+            svi.cover_url as coverUrl,
+            svi.video_duration as videoDuration,
+            svi.file_size as fileSize,
+            svi.upload_user_id as uploadUserId,
+            e.name as uploadUserName,
+            svi.upload_time as uploadTime,
+            svi.status,
+            svi.del_flag as delFlag
+        from sys_video_info svi
+        left join sys_video_category svc on svi.category_id = svc.id
+        left join emp e on svi.upload_user_id = e.id
+        where svi.del_flag = 0
+        <if test="categoryId != null">
+            and svi.category_id = #{categoryId}
+        </if>
+        order by svi.upload_time desc, svi.id desc
+    </select>
+
+    <update id="logicDelete">
+        update sys_video_info
+        set del_flag = 1,
+            update_time = now()
+        where id = #{id}
+    </update>
+
+    <select id="countActiveById" resultType="int">
+        select count(1)
+        from sys_video_info
+        where id = #{id}
+          and del_flag = 0
+    </select>
+
+    <select id="getAdminDetailById" resultType="org.lj.tails.pojo.VideoAdminPageVO">
+        select
+            svi.id,
+            svi.video_title as videoTitle,
+            svi.category_id as categoryId,
+            svc.category_name as categoryName,
+            svi.video_oss_url as videoOssUrl,
+            svi.cover_url as coverUrl,
+            svi.video_duration as videoDuration,
+            svi.file_size as fileSize,
+            svi.upload_user_id as uploadUserId,
+            e.name as uploadUserName,
+            svi.upload_time as uploadTime,
+            svi.status,
+            svi.del_flag as delFlag
+        from sys_video_info svi
+        left join sys_video_category svc on svi.category_id = svc.id
+        left join emp e on svi.upload_user_id = e.id
+        where svi.id = #{id}
+          and svi.del_flag = 0
+    </select>
+
+    <select id="pageStudent" resultType="org.lj.tails.pojo.VideoStudentListVO">
+        select
+            svi.id,
+            svi.video_title as videoTitle,
+            svi.category_id as categoryId,
+            svc.category_name as categoryName,
+            svi.cover_url as coverUrl,
+            svi.video_oss_url as videoOssUrl,
+            svi.video_duration as videoDuration,
+            svi.upload_time as uploadTime
+        from sys_video_info svi
+        inner join sys_video_category svc on svi.category_id = svc.id
+        where svi.del_flag = 0
+          and svi.status = 1
+          and svc.status = 1
+          and svi.category_id = #{categoryId}
+        order by svi.upload_time desc, svi.id desc
+    </select>
+
+    <select id="getStudentDetailById" resultType="org.lj.tails.pojo.VideoStudentDetailVO">
+        select
+            svi.id,
+            svi.video_title as videoTitle,
+            svi.category_id as categoryId,
+            svc.category_name as categoryName,
+            svi.video_oss_url as videoOssUrl,
+            svi.cover_url as coverUrl,
+            svi.video_duration as videoDuration,
+            svi.file_size as fileSize,
+            svi.upload_user_id as uploadUserId,
+            svi.upload_time as uploadTime,
+            svi.status,
+            svi.del_flag as delFlag
+        from sys_video_info svi
+        inner join sys_video_category svc on svi.category_id = svc.id
+        where svi.id = #{id}
+          and svi.del_flag = 0
+          and svi.status = 1
+          and svc.status = 1
+    </select>
+</mapper>

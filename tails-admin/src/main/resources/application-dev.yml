@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: Tails
+  #mysql配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${TAILS_DB_URL:jdbc:mysql://127.0.0.1:3306/tails}
+    username: ${TAILS_DB_USERNAME:root}
+    password: ${TAILS_DB_PASSWORD:}
+  data:
+    redis:
+      host: ${TAILS_REDIS_HOST:127.0.0.1}
+      port: ${TAILS_REDIS_PORT:6379}
+      database: ${TAILS_REDIS_DATABASE:0}
+      timeout: 10s
+      lettuce:
+        pool:
+          min-idle: 0
+          max-idle: 8
+          max-active: 8
+          max-wait: -1ms
+server:
+  port: ${TAILS_SERVER_PORT:8081}
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+# PageHelper 分页插件配置
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true
+  support-methods-arguments: true
+  params: count=countSql
+
+#阿里云oss
+aliyun:
+  oss:
+    endpoint: ${TAILS_OSS_ENDPOINT:}
+    bucketName: ${TAILS_OSS_BUCKET:}
+    region: ${TAILS_OSS_REGION:cn-beijing}
+    access-key-id: ${TAILS_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${TAILS_OSS_ACCESS_KEY_SECRET:}
+
+logging:
+  level:
+    org.springframework.jdbc.support.JdbcTransactionManager: debug
+amap:
+  key: ${TAILS_AMAP_KEY:}
+
+# AI模型配置
+ai:
+  models:
+    deepseek:
+      api-key: ${TAILS_DEEPSEEK_API_KEY:}
+      api-url: ${TAILS_DEEPSEEK_API_URL:https://api.deepseek.com/v1/chat/completions}
+      model: ${TAILS_DEEPSEEK_MODEL:deepseek-chat}
+      name: DeepSeek

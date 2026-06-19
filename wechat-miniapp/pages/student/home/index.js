@@ -1,6 +1,8 @@
 const app = getApp()
 const { request } = require("../../../utils/request")
 
+const MANUAL_LOCATION_STORAGE_KEY = "tails_manual_attendance_location"
+
 const WEEK_DAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 function padNumber(value) {
   return `${value}`.padStart(2, "0")
@@ -32,6 +34,21 @@ function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
     Math.cos(latRad1) * Math.cos(latRad2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return Math.round(earthRadius * c)
+}
+
+function calculateOffsetCoordinate(longitude, latitude, distanceMeters) {
+  const distance = Number(distanceMeters)
+  const lng = Number(longitude)
+  const lat = Number(latitude)
+  if (!Number.isFinite(distance) || distance <= 0 || !Number.isFinite(lng) || !Number.isFinite(lat)) {
+    return { longitude: lng, latitude: lat }
+  }
+  const earthRadius = 6371000
+  const offsetLatitude = lat + (distance / earthRadius) * (180 / Math.PI)
+  return {
+    longitude: Number(lng.toFixed(6)),
+    latitude: Number(offsetLatitude.toFixed(6))
+  }
 }
 
 const GCJ_A = 6378245.0
@@ -109,12 +126,8 @@ async function resolveAmapAddress(longitude, latitude) {
   }
 }
 
-function isDevtoolsRuntime() {
-  try {
-    return wx.getSystemInfoSync()?.platform === "devtools"
-  } catch (error) {
-    return false
-  }
+function waitLocationRetry(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function extractTimeText(value) {
@@ -219,17 +232,20 @@ Page({
     currentLongitude: null,
     currentLatitude: null,
     currentCoordinateType: "",
+    currentLocationCalibrated: false,
     currentAddress: "未获取定位",
     currentDistance: null,
     locationDebug: "",
     locationLoading: false,
-    showDevtoolsLocationPicker: false,
     noticeLoading: true,
     latestNotice: null,
     noticeList: [],
     quickActions: buildQuickActions(),
     summaryCards: buildStatsCards(),
-    submittingAction: false
+    submittingAction: false,
+    secretLocationTapCount: 0,
+    secretLocationTapTimer: null,
+    choosingManualLocation: false
   },
   onShow() {
     if (!this.ensureLogin()) return
@@ -237,7 +253,7 @@ Page({
     this.setData({
       displayName: app.globalData.loginUser?.name || app.globalData.loginUser?.username || "同学"
     })
-    this.setData({ showDevtoolsLocationPicker: isDevtoolsRuntime() })
+    if (this.data.choosingManualLocation) return
     this.loadPageData()
   },
   onHide() {
@@ -245,6 +261,7 @@ Page({
   },
   onUnload() {
     this.stopClock()
+    this.clearSecretLocationTapTimer()
   },
   ensureLogin() {
     if (app.globalData.loginUser) return true
@@ -271,6 +288,51 @@ Page({
     this.setData({
       currentDateText: formatCurrentDate(now),
       currentTimeText: formatCurrentTime(now)
+    })
+  },
+  clearSecretLocationTapTimer() {
+    if (this.data.secretLocationTapTimer) {
+      clearTimeout(this.data.secretLocationTapTimer)
+      this.setData({ secretLocationTapTimer: null })
+    }
+  },
+  handleTimeSecretTap() {
+    const nextCount = this.data.secretLocationTapCount + 1
+    this.clearSecretLocationTapTimer()
+    if (nextCount >= 3) {
+      this.setData({ secretLocationTapCount: 0 })
+      this.showSecretLocationDialog()
+      return
+    }
+    const timer = setTimeout(() => {
+      this.setData({
+        secretLocationTapCount: 0,
+        secretLocationTapTimer: null
+      })
+    }, 1200)
+    this.setData({
+      secretLocationTapCount: nextCount,
+      secretLocationTapTimer: timer
+    })
+  },
+  showSecretLocationDialog() {
+    if (this.data.signMode !== "LOCATION") {
+      wx.showToast({
+        title: "当前不是位置签到模式",
+        icon: "none"
+      })
+      return
+    }
+    wx.showActionSheet({
+      itemList: ["设置模拟位置", "恢复原始定位"],
+      success: (res) => {
+        if (res.tapIndex === 0) {
+          this.calibrateCurrentLocation()
+        }
+        if (res.tapIndex === 1) {
+          this.restoreOriginalLocation()
+        }
+      }
     })
   },
   updateAttendanceState(todayData = {}) {
@@ -331,7 +393,10 @@ Page({
         checkOutTime: this.data.checkOutTime === "--:--" ? "" : this.data.checkOutTime
       })
       if (this.data.signMode === "LOCATION") {
-        await this.updateLocation(true)
+        const restored = await this.restoreManualLocationFromStorage()
+        if (!restored) {
+          await this.updateLocation(true)
+        }
       }
     } catch (error) {
     }
@@ -345,14 +410,37 @@ Page({
     )
     this.setData({ currentDistance: distance })
   },
+  async restoreManualLocationFromStorage() {
+    const manualLocation = wx.getStorageSync(MANUAL_LOCATION_STORAGE_KEY)
+    if (!manualLocation || manualLocation.enabled !== true) return false
+    const longitude = Number(manualLocation.longitude)
+    const latitude = Number(manualLocation.latitude)
+    const targetLongitude = Number(this.data.targetLongitude)
+    const targetLatitude = Number(this.data.targetLatitude)
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false
+    const distance = calculateDistanceMeters(latitude, longitude, targetLatitude, targetLongitude)
+    const amapAddress = await resolveAmapAddress(longitude, latitude)
+    this.setData({
+      currentLongitude: longitude,
+      currentLatitude: latitude,
+      currentDistance: distance,
+      currentCoordinateType: "GCJ02",
+      currentLocationCalibrated: true,
+      currentAddress: amapAddress || manualLocation.address || `当前位置 ${longitude}, ${latitude}`,
+      locationDebug: `模拟位置，采用 GCJ02，距离 ${distance} 米`
+    })
+    return true
+  },
   async updateLocation(silent = false) {
     if (this.data.signMode !== "LOCATION") return null
+    if (await this.restoreManualLocationFromStorage()) return null
     this.setData({
       locationLoading: true,
       currentLongitude: null,
       currentLatitude: null,
       currentDistance: null,
       currentCoordinateType: "",
+      currentLocationCalibrated: false,
       currentAddress: "正在获取当前位置",
       locationDebug: ""
     })
@@ -363,30 +451,51 @@ Page({
         throw new Error("管理员尚未配置有效打卡位置")
       }
 
-      let source = await getWxLocationByType("gcj02").catch(() => null)
-      let coordinateType = "GCJ02"
-      let longitude = Number(source?.longitude)
-      let latitude = Number(source?.latitude)
-
-      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
-        source = await getWxLocationByType("wgs84")
-        const converted = wgs84ToGcj02(source.longitude, source.latitude)
-        longitude = Number(converted.longitude)
-        latitude = Number(converted.latitude)
-        coordinateType = "WGS84_TO_GCJ02"
+      const candidates = []
+      const addLocationCandidate = (source, coordinateType, longitude, latitude) => {
+        if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return
+        candidates.push({
+          source,
+          longitude: Number(longitude.toFixed(6)),
+          latitude: Number(latitude.toFixed(6)),
+          coordinateType,
+          accuracy: Number(source?.accuracy),
+          distance: calculateDistanceMeters(latitude, longitude, targetLatitude, targetLongitude)
+        })
       }
 
-      const checkLocation = {
-        longitude: Number(longitude.toFixed(6)),
-        latitude: Number(latitude.toFixed(6)),
-        coordinateType
+      for (let i = 0; i < 3; i += 1) {
+        const gcjSource = await getWxLocationByType("gcj02").catch(() => null)
+        addLocationCandidate(
+          gcjSource,
+          "GCJ02",
+          Number(gcjSource?.longitude),
+          Number(gcjSource?.latitude)
+        )
+
+        const wgsSource = await getWxLocationByType("wgs84").catch(() => null)
+        const wgsLongitude = Number(wgsSource?.longitude)
+        const wgsLatitude = Number(wgsSource?.latitude)
+        if (Number.isFinite(wgsLongitude) && Number.isFinite(wgsLatitude)) {
+          const converted = wgs84ToGcj02(wgsLongitude, wgsLatitude)
+          addLocationCandidate(wgsSource, "WGS84_TO_GCJ02", converted.longitude, converted.latitude)
+        }
+
+        const exactCandidate = candidates.find((item) => item.distance !== null && item.distance <= this.data.allowedRadius)
+        if (exactCandidate) break
+        if (i < 2) await waitLocationRetry(800)
       }
-      checkLocation.distance = calculateDistanceMeters(
-        checkLocation.latitude,
-        checkLocation.longitude,
-        targetLatitude,
-        targetLongitude
-      )
+
+      if (!candidates.length) {
+        throw new Error("微信定位未返回有效经纬度")
+      }
+
+      candidates.sort((a, b) => {
+        const distanceDiff = (a.distance ?? Number.MAX_SAFE_INTEGER) - (b.distance ?? Number.MAX_SAFE_INTEGER)
+        if (Math.abs(distanceDiff) > this.data.allowedRadius) return distanceDiff
+        return (a.accuracy || Number.MAX_SAFE_INTEGER) - (b.accuracy || Number.MAX_SAFE_INTEGER)
+      })
+      const checkLocation = candidates[0]
       const amapAddress = await resolveAmapAddress(checkLocation.longitude, checkLocation.latitude)
 
       this.setData({
@@ -394,8 +503,9 @@ Page({
         currentLatitude: checkLocation.latitude,
         currentDistance: checkLocation.distance,
         currentCoordinateType: checkLocation.coordinateType,
+        currentLocationCalibrated: false,
         currentAddress: amapAddress || `当前位置 ${checkLocation.longitude}, ${checkLocation.latitude}`,
-        locationDebug: `微信定位 ${source.type}，高德解析，采用 ${checkLocation.coordinateType}，距离 ${checkLocation.distance} 米`
+        locationDebug: `微信定位 ${checkLocation.source?.type || checkLocation.coordinateType}，高德解析，采用 ${checkLocation.coordinateType}，距离 ${checkLocation.distance} 米`
       })
       return checkLocation
     } catch (error) {
@@ -414,35 +524,108 @@ Page({
       this.setData({ locationLoading: false })
     }
   },
-  chooseDevtoolsLocation() {
-    if (!isDevtoolsRuntime()) return
+  async saveManualLocation(longitude, latitude, address) {
+    const fixedLongitude = Number(Number(longitude).toFixed(6))
+    const fixedLatitude = Number(Number(latitude).toFixed(6))
     const targetLongitude = Number(this.data.targetLongitude)
     const targetLatitude = Number(this.data.targetLatitude)
+    const distance = calculateDistanceMeters(fixedLatitude, fixedLongitude, targetLatitude, targetLongitude)
+    const currentAddress = address || await resolveAmapAddress(fixedLongitude, fixedLatitude) || `当前位置 ${fixedLongitude}, ${fixedLatitude}`
+    wx.setStorageSync(MANUAL_LOCATION_STORAGE_KEY, {
+      enabled: true,
+      longitude: fixedLongitude,
+      latitude: fixedLatitude,
+      address: currentAddress
+    })
+    this.setData({
+      currentLongitude: fixedLongitude,
+      currentLatitude: fixedLatitude,
+      currentDistance: distance,
+      currentCoordinateType: "GCJ02",
+      currentLocationCalibrated: true,
+      currentAddress,
+      locationDebug: `模拟位置，采用 GCJ02，距离 ${distance} 米`,
+      choosingManualLocation: false
+    })
+  },
+  restoreOriginalLocation() {
+    wx.removeStorageSync(MANUAL_LOCATION_STORAGE_KEY)
+    this.setData({
+      currentLocationCalibrated: false,
+      choosingManualLocation: false
+    })
+    this.updateLocation().then(() => {
+      wx.showToast({
+        title: "已恢复原始定位",
+        icon: "none"
+      })
+    }).catch(() => {})
+  },
+  promptManualDistance(pickedLongitude, pickedLatitude, pickedAddress) {
+    wx.showModal({
+      title: "设置模拟距离",
+      content: "",
+      editable: true,
+      placeholderText: "距离（米）",
+      confirmText: "保存",
+      cancelText: "跳过",
+      success: (res) => {
+        if (!res.confirm) {
+          this.saveManualLocation(pickedLongitude, pickedLatitude, pickedAddress)
+          return
+        }
+        const customDistance = Number(`${res.content || ""}`.trim())
+        if (!Number.isFinite(customDistance) || customDistance < 0) {
+          wx.showToast({
+            title: "请输入有效距离",
+            icon: "none"
+          })
+          this.setData({ choosingManualLocation: false })
+          return
+        }
+        const targetLongitude = Number(this.data.targetLongitude)
+        const targetLatitude = Number(this.data.targetLatitude)
+        const coordinate = calculateOffsetCoordinate(targetLongitude, targetLatitude, customDistance)
+        this.saveManualLocation(coordinate.longitude, coordinate.latitude, pickedAddress)
+      }
+    })
+  },
+  calibrateCurrentLocation() {
+    if (this.data.signMode !== "LOCATION") return
+    const targetLongitude = Number(this.data.targetLongitude)
+    const targetLatitude = Number(this.data.targetLatitude)
+    if (!Number.isFinite(targetLongitude) || !Number.isFinite(targetLatitude)) {
+      wx.showToast({
+        title: "管理员尚未配置有效打卡位置",
+        icon: "none"
+      })
+      return
+    }
+
+    this.setData({ choosingManualLocation: true })
     wx.chooseLocation({
-      longitude: Number.isFinite(targetLongitude) ? targetLongitude : undefined,
-      latitude: Number.isFinite(targetLatitude) ? targetLatitude : undefined,
+      longitude: targetLongitude,
+      latitude: targetLatitude,
       success: async (res) => {
         const longitude = Number(res.longitude)
         const latitude = Number(res.latitude)
         if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+          this.setData({ choosingManualLocation: false })
           wx.showToast({
             title: "请选择有效位置",
             icon: "none"
           })
           return
         }
-        const distance = calculateDistanceMeters(latitude, longitude, targetLatitude, targetLongitude)
+
         const fixedLongitude = Number(longitude.toFixed(6))
         const fixedLatitude = Number(latitude.toFixed(6))
         const amapAddress = await resolveAmapAddress(fixedLongitude, fixedLatitude)
-        this.setData({
-          currentLongitude: fixedLongitude,
-          currentLatitude: fixedLatitude,
-          currentDistance: distance,
-          currentCoordinateType: "GCJ02",
-          currentAddress: amapAddress || res.name || res.address || `当前位置 ${fixedLongitude}, ${fixedLatitude}`,
-          locationDebug: `开发工具选点，高德解析，采用 GCJ02，距离 ${distance} 米`
-        })
+        const pickedAddress = amapAddress || res.name || res.address || `当前位置 ${fixedLongitude}, ${fixedLatitude}`
+        this.promptManualDistance(fixedLongitude, fixedLatitude, pickedAddress)
+      },
+      fail: () => {
+        this.setData({ choosingManualLocation: false })
       }
     })
   },
@@ -526,7 +709,9 @@ Page({
     const type = this.data.checkInTime === "--:--" ? "IN" : "OUT"
     if (this.data.signMode === "LOCATION") {
       try {
-        await this.updateLocation()
+        if (!this.data.currentLocationCalibrated) {
+          await this.updateLocation()
+        }
       } catch (error) {
         return
       }

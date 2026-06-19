@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.lj.tails.mapper.ExportMapper">
+
+    <!-- 导出学员信息 -->
+    <select id="exportStudents" resultType="java.util.Map">
+        SELECT
+            s.name AS '姓名',
+            s.no AS '学号',
+            s.gender AS '性别',
+            s.phone AS '手机号',
+            s.id_card AS '身份证号',
+            s.degree AS '学历',
+            c.name AS '班级',
+            s.graduation_date AS '入学日期',
+            s.violation_count AS '违纪次数',
+            s.violation_score AS '违纪扣分'
+        FROM student s
+        LEFT JOIN clazz c ON s.clazz_id = c.id
+        WHERE 1=1
+        <if test="clazzId != null">
+            AND s.clazz_id = #{clazzId}
+        </if>
+        <if test="name != null and name != ''">
+            AND s.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        ORDER BY s.id
+    </select>
+
+    <!-- 导出员工信息 -->
+    <select id="exportEmployees" resultType="java.util.Map">
+        SELECT
+            e.name AS '姓名',
+            e.username AS '用户名',
+            e.gender AS '性别',
+            e.phone AS '手机号',
+            e.job AS '职位',
+            d.name AS '部门',
+            e.entry_date AS '入职日期',
+            e.role_type AS '角色类型'
+        FROM emp e
+        LEFT JOIN dept d ON e.dept_id = d.id
+        WHERE 1=1
+        <if test="deptId != null">
+            AND e.dept_id = #{deptId}
+        </if>
+        <if test="name != null and name != ''">
+            AND e.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        ORDER BY e.id
+    </select>
+
+    <!-- 导出考勤记录 -->
+    <select id="exportAttendance" resultType="java.util.Map">
+        SELECT
+            s.name AS '学员姓名',
+            c.name AS '班级',
+            a.attendance_date AS '日期',
+            CASE
+                WHEN a.check_in_time IS NOT NULL AND a.check_out_time IS NOT NULL THEN '正常'
+                WHEN a.check_in_time IS NOT NULL AND a.check_out_time IS NULL THEN '未签退'
+                ELSE '缺勤'
+            END AS '状态',
+            TIME(a.check_in_time) AS '签到时间',
+            TIME(a.check_out_time) AS '签退时间'
+        FROM attendance a
+        LEFT JOIN student s ON a.student_id = s.id
+        LEFT JOIN clazz c ON s.clazz_id = c.id
+        WHERE 1=1
+        <if test="name != null and name != ''">
+            AND s.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        <if test="date != null and date != ''">
+            AND a.attendance_date = #{date}
+        </if>
+        ORDER BY a.attendance_date DESC, s.id
+    </select>
+
+    <!-- 导出班级信息 -->
+    <select id="exportClasses" resultType="java.util.Map">
+        SELECT
+            c.name AS '班级名称',
+            c.begin_date AS '开班时间',
+            c.end_date AS '结课时间',
+            e.name AS '班主任',
+            (SELECT COUNT(*) FROM student s WHERE s.clazz_id = c.id) AS '学员人数'
+        FROM clazz c
+        LEFT JOIN emp e ON c.master_id = e.id
+        ORDER BY c.id
+    </select>
+
+    <!-- 导出部门信息 -->
+    <select id="exportDepts" resultType="java.util.Map">
+        SELECT
+            d.name AS '部门名称',
+            (SELECT COUNT(*) FROM emp e WHERE e.dept_id = d.id) AS '员工人数'
+        FROM dept d
+        ORDER BY d.id
+    </select>
+
+    <!-- 导出论坛帖子 -->
+    <select id="exportForums" resultType="java.util.Map">
+        SELECT
+            p.title AS '标题',
+            p.content AS '内容',
+            s.name AS '发布人',
+            p.create_time AS '发布时间'
+        FROM forum_post p
+        LEFT JOIN student s ON p.student_id = s.id
+        ORDER BY p.create_time DESC
+    </select>
+
+    <!-- 导出操作日志 -->
+    <select id="exportLogs" resultType="java.util.Map">
+        SELECT
+            e.name AS '操作人',
+            ol.class_name AS '操作类',
+            ol.method_name AS '方法名',
+            ol.method_params AS '请求参数',
+            ol.cost_time AS '执行时长(ms)',
+            ol.operate_time AS '操作时间'
+        FROM operate_log ol
+        LEFT JOIN emp e ON ol.operate_emp_id = e.id
+        ORDER BY ol.operate_time DESC
+    </select>
+
+</mapper>

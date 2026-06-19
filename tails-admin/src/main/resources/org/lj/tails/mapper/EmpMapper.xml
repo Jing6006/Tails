@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="org.lj.tails.mapper.EmpMapper">
+    <update id="update">
+        UPDATE emp
+        <set>
+            <if test="username != null and username != ''">
+                username = #{username},
+            </if>
+            <if test="password != null and password != ''">
+                password = #{password},
+            </if>
+            <if test="name != null and name != ''">
+                name = #{name},
+            </if>
+            <if test="gender != null">
+                gender = #{gender},
+            </if>
+            <if test="phone != null and phone != ''">
+                phone = #{phone},
+            </if>
+            <if test="job != null">
+                job = #{job},
+            </if>
+            <if test="salary != null">
+                salary = #{salary},
+            </if>
+            <if test="image != null and image != ''">
+                image = #{image},
+            </if>
+            <if test="entryDate != null">
+                entry_date = #{entryDate},
+            </if>
+            <if test="deptId != null">
+                dept_id = #{deptId},
+            </if>
+            <if test="roleType != null and roleType != ''">
+                role_type = #{roleType},
+            </if>
+            update_time =#{updateTime}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+
+
+
+    <delete id="deleteByIds">
+        delete from emp where id in
+        <foreach collection="ids" item="id" separator="," open="(" close=")">
+            #{id}
+        </foreach>
+
+    </delete>
+
+
+    <select id="list" resultType="org.lj.tails.pojo.Emp">
+    select e.*,d.name deptName from emp e left join dept d on e.dept_id=d.id
+    <where>
+        <if test="name != null and name != ''">
+            and e.name like concat('%',#{name},'%')
+        </if>
+        <if test="gender != null">
+            and e.gender = #{gender}
+        </if>
+        <if test="begin != null and end != null">
+            and e.entry_date between #{begin} and #{end}
+        </if>
+    </where>
+    order by e.update_time desc
+    </select>
+
+<!--    根据id查询员工基本信息和员工工作经历-->
+    <select id="getById" resultMap="EmpWithExprResultMap">
+         select
+             e.*,
+         ee.id ee_id,
+         ee.emp_id ee_empid,
+         ee.begin ee_begin,
+         ee.end ee_end,
+         ee.company ee_company,
+         ee.job ee_job
+         from emp e left join  emp_expr ee on e.id =ee.emp_id
+         where  e.id =#{id}
+    </select>
+    <select id="countByDept" resultType="java.util.Map">
+        select
+            (case when job=1 then '班主任'
+                  when job=2 then '讲师'
+                  when job=3 then '学工主管'
+                  when job=4 then '教研主管'
+                  when job=5 then '咨询师'
+                  else '其他' end)pos,count(*)num
+        from emp group by job
+    </select>
+    
+    <select id="countByGender" resultType="java.util.Map">
+        select
+            (case when gender=1 then '男'
+                  when gender=2 then '女'
+                  else '未知' end)gender,count(*)num
+        from emp group by gender
+    </select>
+
+<!--    添加员工性别人数-->
+    <select id="countEmpGenderData" resultType="java.util.Map">
+        select
+            if(gender = 1,'男性员工','女性员工')name,
+            count(*)value
+        from emp group by gender
+    </select>
+    
+    <select id="studentDegreeData" resultType="java.util.Map">
+        select
+            (case when degree = 1 then '初中'
+                  when degree = 2 then '高中'
+                  when degree = 3 then '大专'
+                  when degree = 4 then '本科'
+                  when degree = 5 then '硕士'
+                  when degree = 6 then '博士'
+                  else '其他' end)name,
+            count(*)value
+        from student group by degree
+    </select>
+    
+    <select id="studentData" resultType="java.util.HashMap">
+        SELECT 
+            c.name AS className,
+            COUNT(s.id) AS studentCount
+        FROM clazz c
+        LEFT JOIN student s ON c.id = s.clazz_id
+        GROUP BY c.id, c.name
+    </select>
+
+    <!-- 获取指定班级的学员学历分布 -->
+    <select id="getStudentDegreeByClazzId" resultType="java.util.Map">
+        SELECT
+            (case when degree = 1 then '初中'
+                  when degree = 2 then '高中'
+                  when degree = 3 then '大专'
+                  when degree = 4 then '本科'
+                  when degree = 5 then '硕士'
+                  when degree = 6 then '博士'
+                  else '其他' end)name,
+            count(*)value
+        FROM student
+        WHERE clazz_id = #{clazzId}
+        GROUP BY degree
+    </select>
+
+    <!--    手动封装-->
+    <resultMap id="EmpWithExprResultMap" type="org.lj.tails.pojo.Emp">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="password" column="password"/>
+        <result property="name" column="name"/>
+        <result property="gender" column="gender"/>
+        <result property="phone" column="phone"/>
+        <result property="job" column="job"/>
+        <result property="salary" column="salary"/>
+        <result property="image" column="image"/>
+        <result property="entryDate" column="entry_date"/>
+        <result property="deptId" column="dept_id"/>
+        <result property="roleType" column="role_type"/>
+        <result property="clazzId" column="clazz_id"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="deptName" column="deptName"/>
+        <collection property="exprList" ofType="org.lj.tails.pojo.EmpExpr">
+            <id property="id" column="ee_id"/>
+            <result property="empId" column="ee_empid"/>
+            <result property="begin" column="ee_begin"/>
+            <result property="end" column="ee_end"/>
+            <result property="company" column="ee_company"/>
+            <result property="job" column="ee_job"/>
+        </collection>
+    </resultMap>
+
+</mapper>

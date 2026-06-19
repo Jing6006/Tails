@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.lj.tails.mapper.StudentMapper">
+    <insert id="add">
+        INSERT INTO student (
+        name,
+        no,
+        gender,
+        phone,
+        id_card,
+        is_college,
+        address,
+        degree,
+        graduation_date,
+        clazz_id,
+        violation_count,
+        violation_score,
+        username,
+        password,
+        create_time,
+        update_time
+        ) VALUES (
+        #{name},
+        #{no},
+        #{gender},
+        #{phone},
+        #{idCard},
+        #{isCollege},
+        #{address},
+        #{degree},
+        #{graduationDate},
+        #{clazzId},
+        COALESCE(#{violationCount}, 0),  <!-- 默认违纪次数为0 -->
+        COALESCE(#{violationScore}, 0),  <!-- 默认违纪扣分为0 -->
+        #{username},
+        #{password},
+        #{createTime},
+        #{updateTime}
+        )
+    </insert>
+
+    <!--    修改学生信息-->
+    <update id="update">
+        UPDATE student
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="no != null">no = #{no},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="phone != null and phone != ''">phone = #{phone},</if>
+            <if test="degree != null">degree = #{degree},</if>
+            <if test="violationCount != null">violation_count = #{violationCount},</if>
+            <if test="violationScore != null">violation_score = #{violationScore},</if>
+            <if test="clazzId != null">clazz_id = #{clazzId},</if>
+            <if test="idCard != null">id_card = #{idCard},</if>
+            <if test="isCollege != null">is_college = #{isCollege},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="graduationDate != null">graduation_date = #{graduationDate},</if>
+            <if test="username != null and username != ''">username = #{username},</if>
+            <if test="password != null and password != ''">password = #{password},</if>
+            update_time = #{updateTime}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="violation">
+        UPDATE student
+        SET violation_score = violation_score + #{score}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM student
+        WHERE id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="list" resultType="org.lj.tails.pojo.Student">
+        SELECT
+        s.id,
+        s.name,
+        s.no,
+        s.gender,
+        s.phone,
+        s.degree,
+        s.id_card AS idCard,
+        s.is_college AS isCollege,
+        s.address,
+        s.graduation_date AS graduationDate,
+        s.violation_count AS violationCount,
+        s.violation_score AS violationScore,
+        s.clazz_id AS clazzId,
+        c.name AS clazzName,
+        s.username,
+        s.password,
+        s.create_time AS createTime,
+        s.update_time AS updateTime
+        FROM
+        student s
+        LEFT JOIN
+        clazz c ON s.clazz_id = c.id
+        <where>
+            <if test="name != null and name != ''">
+                AND s.name LIKE concat('%', #{name}, '%')
+            </if>
+            <if test="clazzId != null">
+                AND s.clazz_id = #{clazzId}
+            </if>
+            <if test="phone != null and phone != ''">
+                AND s.phone LIKE concat('%', #{phone}, '%')
+            </if>
+        </where>
+        ORDER BY s.create_time DESC
+    </select>
+
+    <select id="getById" resultType="org.lj.tails.pojo.Student">
+        SELECT
+            s.id,
+            s.name,
+            s.no,
+            s.gender,
+            s.phone,
+            s.degree,
+            s.username,
+            s.id_card AS idCard,
+            s.is_college AS isCollege,
+            s.address,
+            s.graduation_date AS graduationDate,
+            s.violation_count AS violationCount,
+            s.violation_score AS violationScore,
+            s.clazz_id AS clazzId,
+            c.name AS clazzName,
+            s.create_time AS createTime,
+            s.update_time AS updateTime
+        FROM
+            student s
+                LEFT JOIN
+            clazz c ON s.clazz_id = c.id
+        WHERE
+            s.id = #{id}
+    </select>
+</mapper>

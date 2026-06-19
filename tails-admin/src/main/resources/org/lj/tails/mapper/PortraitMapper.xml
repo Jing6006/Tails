@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="org.lj.tails.mapper.PortraitMapper">
+
+    <sql id="monthValue">
+        COALESCE(#{query.month}, DATE_FORMAT(CURDATE(), '%Y-%m'))
+    </sql>
+
+    <sql id="workdayCount">
+        (CASE WHEN <include refid="monthValue"/> = DATE_FORMAT(CURDATE(), '%Y-%m') THEN DAY(CURDATE()) ELSE 22 END)
+    </sql>
+
+    <sql id="baseMetricsQuery">
+        SELECT
+            s.id AS studentId,
+            s.name AS studentName,
+            s.clazz_id AS clazzId,
+            c.name AS clazzName,
+            COUNT(a.id) AS checkCount,
+            <include refid="workdayCount"/> - COUNT(a.id) AS absentCount,
+            ROUND(COUNT(a.id) / <include refid="workdayCount"/> * 100, 1) AS attendanceRate,
+            COALESCE(l.leaveCount, 0) AS leaveCount,
+            COALESCE(p.disciplineScore, s.violation_score, 0) AS disciplineScore,
+            COALESCE(f.postCount, 0) AS postCount,
+            COALESCE(f.commentCount, 0) AS commentCount,
+            COALESCE(f.likeCount, 0) AS likeCount,
+            ROUND(COALESCE(f.postCount, 0) * 5 + COALESCE(f.commentCount, 0) * 3 + COALESCE(f.likeCount, 0) * 2, 1) AS engagementScore,
+            ROUND(
+                LEAST(100,
+                    GREATEST(0, 100 - ROUND(COUNT(a.id) / <include refid="workdayCount"/> * 100, 1)) * 0.5
+                    + COALESCE(l.leaveCount, 0) * 5
+                    + COALESCE(p.disciplineScore, s.violation_score, 0) * 2
+                    + GREATEST(0, 30 - (COALESCE(f.postCount, 0) * 5 + COALESCE(f.commentCount, 0) * 3 + COALESCE(f.likeCount, 0) * 2)) * 0.5
+                ), 1
+            ) AS riskScore,
+            CASE
+                WHEN ROUND(
+                    LEAST(100,
+                        GREATEST(0, 100 - ROUND(COUNT(a.id) / <include refid="workdayCount"/> * 100, 1)) * 0.5
+                        + COALESCE(l.leaveCount, 0) * 5
+                        + COALESCE(p.disciplineScore, s.violation_score, 0) * 2
+                        + GREATEST(0, 30 - (COALESCE(f.postCount, 0) * 5 + COALESCE(f.commentCount, 0) * 3 + COALESCE(f.likeCount, 0) * 2)) * 0.5
+                    ), 1
+                ) &gt;= 70 THEN '高风险'
+                WHEN ROUND(
+                    LEAST(100,
+                        GREATEST(0, 100 - ROUND(COUNT(a.id) / <include refid="workdayCount"/> * 100, 1)) * 0.5
+                        + COALESCE(l.leaveCount, 0) * 5
+                        + COALESCE(p.disciplineScore, s.violation_score, 0) * 2
+                        + GREATEST(0, 30 - (COALESCE(f.postCount, 0) * 5 + COALESCE(f.commentCount, 0) * 3 + COALESCE(f.likeCount, 0) * 2)) * 0.5
+                    ), 1
+                ) &gt;= 40 THEN '中风险'
+                ELSE '低风险'
+            END AS riskLevel,
+            CONCAT_WS('、',
+                CASE WHEN ROUND(COUNT(a.id) / <include refid="workdayCount"/> * 100, 1) &lt; 80 THEN '出勤偏低' END,
+                CASE WHEN COALESCE(l.leaveCount, 0) &gt;= 2 THEN '请假偏多' END,
+                CASE WHEN COALESCE(p.disciplineScore, s.violation_score, 0) &gt;= 10 THEN '纪律扣分偏高' END,
+                CASE WHEN (COALESCE(f.postCount, 0) * 5 + COALESCE(f.commentCount, 0) * 3 + COALESCE(f.likeCount, 0) * 2) &lt; 10 THEN '互动活跃度低' END
+            ) AS warningTags
+        FROM student s
+        LEFT JOIN clazz c ON s.clazz_id = c.id
+        LEFT JOIN attendance a ON a.student_id = s.id AND DATE_FORMAT(a.attendance_date, '%Y-%m') = <include refid="monthValue"/>
+        LEFT JOIN (
+            SELECT student_id, COUNT(*) AS leaveCount
+            FROM leave_apply
+            WHERE DATE_FORMAT(start_time, '%Y-%m') = <include refid="monthValue"/>
+            GROUP BY student_id
+        ) l ON l.student_id = s.id
+        LEFT JOIN (
+            SELECT student_id, SUM(score) AS disciplineScore
+            FROM performance_log
+            WHERE DATE_FORMAT(create_time, '%Y-%m') = <include refid="monthValue"/>
+            GROUP BY student_id
+        ) p ON p.student_id = s.id
+        LEFT JOIN (
+            SELECT
+                t.student_id,
+                SUM(t.postCount) AS postCount,
+                SUM(t.commentCount) AS commentCount,
+                SUM(t.likeCount) AS likeCount
+            FROM (
+                SELECT student_id, COUNT(*) AS postCount, 0 AS commentCount, 0 AS likeCount
+                FROM forum_post
+                WHERE DATE_FORMAT(create_time, '%Y-%m') = <include refid="monthValue"/>
+                GROUP BY student_id
+                UNION ALL
+                SELECT student_id, 0 AS postCount, COUNT(*) AS commentCount, 0 AS likeCount
+                FROM forum_comment
+                WHERE DATE_FORMAT(create_time, '%Y-%m') = <include refid="monthValue"/>
+                GROUP BY student_id
+                UNION ALL
+                SELECT student_id, 0 AS postCount, 0 AS commentCount, COUNT(*) AS likeCount
+                FROM forum_like
+                WHERE DATE_FORMAT(create_time, '%Y-%m') = <include refid="monthValue"/>
+                GROUP BY student_id
+            ) t
+            GROUP BY t.student_id
+        ) f ON f.student_id = s.id
+        <where>
+            <if test="query != null and query.studentId != null">
+                AND s.id = #{query.studentId}
+            </if>
+            <if test="query != null and query.name != null and query.name != ''">
+                AND s.name LIKE concat('%', #{query.name}, '%')
+            </if>
+            <if test="query != null and query.clazzId != null">
+                AND s.clazz_id = #{query.clazzId}
+            </if>
+        </where>
+        GROUP BY s.id, s.name, s.clazz_id, c.name, l.leaveCount, p.disciplineScore, s.violation_score, f.postCount, f.commentCount, f.likeCount
+    </sql>
+
+    <select id="getOverview" resultType="org.lj.tails.pojo.PortraitOverviewVO">
+        SELECT
+            COUNT(*) AS studentCount,
+            SUM(CASE WHEN t.riskScore &gt;= 40 THEN 1 ELSE 0 END) AS warningCount,
+            SUM(CASE WHEN t.riskLevel = '高风险' THEN 1 ELSE 0 END) AS highRiskCount,
+            ROUND(AVG(t.attendanceRate), 1) AS averageAttendanceRate,
+            ROUND(AVG(t.riskScore), 1) AS averageRiskScore
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+    </select>
+
+    <select id="getRiskDistribution" resultType="java.util.Map">
+        SELECT t.riskLevel AS name, COUNT(*) AS value
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+        GROUP BY t.riskLevel
+        ORDER BY value DESC
+    </select>
+
+    <select id="getClazzRiskRank" resultType="java.util.Map">
+        SELECT
+            t.clazzId,
+            t.clazzName,
+            ROUND(AVG(t.riskScore), 1) AS avgRiskScore,
+            SUM(CASE WHEN t.riskLevel = '高风险' THEN 1 ELSE 0 END) AS highRiskCount,
+            COUNT(*) AS studentCount
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+        GROUP BY t.clazzId, t.clazzName
+        ORDER BY avgRiskScore DESC, highRiskCount DESC
+    </select>
+
+    <select id="getWarningTrend" resultType="java.util.Map">
+        SELECT DATE_FORMAT(x.monthDate, '%Y-%m') AS month, SUM(x.warningCount) AS warningCount
+        FROM (
+            SELECT STR_TO_DATE(CONCAT(<include refid="monthValue"/>, '-01'), '%Y-%m-%d') AS monthDate,
+                   COUNT(*) AS warningCount
+            FROM (
+                <include refid="baseMetricsQuery"/>
+            ) t
+            WHERE t.riskScore &gt;= 40
+        ) x
+        GROUP BY DATE_FORMAT(x.monthDate, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <select id="listStudents" resultType="org.lj.tails.pojo.PortraitStudentVO">
+        SELECT
+            t.studentId,
+            t.studentName,
+            t.clazzId,
+            t.clazzName,
+            t.attendanceRate,
+            t.leaveCount,
+            t.disciplineScore,
+            t.engagementScore,
+            t.riskScore,
+            t.riskLevel,
+            t.warningTags
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+        <where>
+            <if test="query != null and query.riskLevel != null and query.riskLevel != ''">
+                AND t.riskLevel = #{query.riskLevel}
+            </if>
+        </where>
+        ORDER BY t.riskScore DESC, t.studentId DESC
+    </select>
+
+    <select id="getStudentDetail" resultType="org.lj.tails.pojo.PortraitDetailVO">
+        SELECT
+            t.studentId,
+            t.studentName,
+            t.clazzId,
+            t.clazzName,
+            <include refid="monthValue"/> AS month,
+            t.checkCount,
+            t.absentCount,
+            t.attendanceRate,
+            t.leaveCount,
+            t.disciplineScore,
+            t.engagementScore,
+            t.postCount,
+            t.commentCount,
+            t.likeCount,
+            t.riskScore,
+            t.riskLevel,
+            t.warningTags
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+        WHERE t.studentId = #{studentId}
+    </select>
+
+    <insert id="syncWarningRecords">
+        INSERT INTO student_warning_record (
+            student_id,
+            warning_type,
+            warning_month,
+            risk_level,
+            warning_title,
+            warning_reason,
+            metric_snapshot,
+            status
+        )
+        SELECT
+            t.studentId,
+            CASE
+                WHEN t.attendanceRate &lt; 80 THEN '出勤预警'
+                WHEN t.disciplineScore &gt;= 10 THEN '纪律预警'
+                WHEN t.leaveCount &gt;= 2 THEN '请假预警'
+                ELSE '活跃度预警'
+            END AS warningType,
+            <include refid="monthValue"/> AS warningMonth,
+            t.riskLevel,
+            CASE
+                WHEN t.attendanceRate &lt; 80 THEN '学员出勤率偏低'
+                WHEN t.disciplineScore &gt;= 10 THEN '学员纪律扣分偏高'
+                WHEN t.leaveCount &gt;= 2 THEN '学员请假次数偏多'
+                ELSE '学员互动活跃度偏低'
+            END AS warningTitle,
+            CASE
+                WHEN t.attendanceRate &lt; 80 THEN CONCAT('本月出勤率仅', t.attendanceRate, '%')
+                WHEN t.disciplineScore &gt;= 10 THEN CONCAT('本月纪律扣分累计', t.disciplineScore, '分')
+                WHEN t.leaveCount &gt;= 2 THEN CONCAT('本月请假', t.leaveCount, '次')
+                ELSE CONCAT('本月互动得分仅', t.engagementScore, '分')
+            END AS warningReason,
+            CONCAT('出勤率=', t.attendanceRate, '%, 请假=', t.leaveCount, ', 扣分=', t.disciplineScore, ', 活跃分=', t.engagementScore) AS metricSnapshot,
+            '未处理' AS status
+        FROM (
+            <include refid="baseMetricsQuery"/>
+        ) t
+        WHERE t.riskScore &gt;= 40
+        <if test="query != null and query.studentId != null">
+            AND t.studentId = #{query.studentId}
+        </if>
+        <if test="query != null and query.riskLevel != null and query.riskLevel != ''">
+            AND t.riskLevel = #{query.riskLevel}
+        </if>
+        <if test="query != null and query.warningType != null and query.warningType != ''">
+            AND (
+                CASE
+                    WHEN t.attendanceRate &lt; 80 THEN '出勤预警'
+                    WHEN t.disciplineScore &gt;= 10 THEN '纪律预警'
+                    WHEN t.leaveCount &gt;= 2 THEN '请假预警'
+                    ELSE '活跃度预警'
+                END
+            ) = #{query.warningType}
+        </if>
+        ON DUPLICATE KEY UPDATE
+            risk_level = VALUES(risk_level),
+            warning_title = VALUES(warning_title),
+            warning_reason = VALUES(warning_reason),
+            metric_snapshot = VALUES(metric_snapshot),
+            update_time = CURRENT_TIMESTAMP
+    </insert>
+
+    <select id="countWarningForHandle" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM student_warning_record r
+        INNER JOIN student s ON r.student_id = s.id
+        <where>
+            AND r.student_id = #{query.studentId}
+            AND r.warning_type = #{query.warningType}
+            AND r.warning_month = <include refid="monthValue"/>
+            <if test="query != null and query.clazzId != null">
+                AND s.clazz_id = #{query.clazzId}
+            </if>
+        </where>
+    </select>
+
+    <update id="handleWarning">
+        UPDATE student_warning_record
+        SET status = '已处理',
+            handler_id = #{handlerId},
+            handled_time = NOW(),
+            update_time = NOW()
+        WHERE student_id = #{studentId}
+          AND warning_type = #{warningType}
+          AND warning_month = #{warningMonth}
+          AND status &lt;&gt; '已处理'
+    </update>
+
+    <select id="listWarnings" resultType="org.lj.tails.pojo.PortraitWarningVO">
+        SELECT
+            r.student_id AS studentId,
+            s.name AS studentName,
+            s.clazz_id AS clazzId,
+            c.name AS clazzName,
+            r.warning_type AS warningType,
+            r.warning_title AS warningTitle,
+            r.warning_reason AS warningReason,
+            r.metric_snapshot AS metricSnapshot,
+            r.risk_level AS riskLevel,
+            t.riskScore,
+            r.warning_month AS warningMonth,
+            r.status AS status,
+            e.name AS handlerName,
+            DATE_FORMAT(r.handled_time, '%Y-%m-%d %H:%i:%s') AS handledTime
+        FROM student_warning_record r
+        INNER JOIN student s ON r.student_id = s.id
+        LEFT JOIN clazz c ON s.clazz_id = c.id
+        LEFT JOIN emp e ON r.handler_id = e.id
+        LEFT JOIN (
+            <include refid="baseMetricsQuery"/>
+        ) t ON t.studentId = r.student_id
+        <where>
+            AND r.warning_month = <include refid="monthValue"/>
+            <if test="query != null and query.name != null and query.name != ''">
+                AND s.name LIKE concat('%', #{query.name}, '%')
+            </if>
+            <if test="query != null and query.clazzId != null">
+                AND s.clazz_id = #{query.clazzId}
+            </if>
+            <if test="query != null and query.riskLevel != null and query.riskLevel != ''">
+                AND r.risk_level = #{query.riskLevel}
+            </if>
+            <if test="query != null and query.warningType != null and query.warningType != ''">
+                AND r.warning_type = #{query.warningType}
+            </if>
+            <if test="query != null and query.status != null and query.status != ''">
+                AND r.status = #{query.status}
+            </if>
+        </where>
+        ORDER BY FIELD(r.status, '未处理', '已处理'), COALESCE(t.riskScore, 0) DESC, r.student_id DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,316 @@
+/**
+ * Serif Design System — 排版工具类
+ *
+ * 与 tokens.css 配合使用，提供编辑风格的可复用样式片段。
+ * 任何页面都可以直接套用：
+ *   <div class="section-label"><span>章节</span></div>
+ *   <h1 class="serif-display">大标题</h1>
+ *   <span class="small-caps">META</span>
+ */
+
+/* ============ 衬线大标题 ============ */
+.serif-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  color: var(--color-foreground);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.serif-display.size-hero {
+  font-size: clamp(40px, 6vw, 72px);
+}
+
+.serif-display.size-section {
+  font-size: clamp(28px, 3.2vw, 40px);
+}
+
+.serif-display.size-card {
+  font-size: var(--font-size-xl);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+}
+
+/* ============ 小型大写（meta / 标签 / 导航） ============ */
+.small-caps {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+.small-caps.accent {
+  color: var(--color-accent);
+}
+
+.small-caps.fg {
+  color: var(--color-foreground);
+}
+
+/* ============ 章节分隔（细线 + 居中小型大写） ============ */
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 var(--space-6);
+}
+
+.section-label::before,
+.section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.section-label > span {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+/* 单边章节标签（仅左侧分隔线，标题居左） */
+.section-label--left {
+  justify-content: flex-start;
+}
+
+.section-label--left::before {
+  display: none;
+}
+
+.section-label--left::after {
+  flex: 1;
+}
+
+/* ============ 细线规则（独立分隔线） ============ */
+.rule-line {
+  display: block;
+  height: 1px;
+  width: 100%;
+  background: var(--color-border);
+  border: none;
+}
+
+.rule-line.accent {
+  background: var(--color-accent);
+  height: 2px;
+}
+
+.rule-line.short {
+  width: 48px;
+}
+
+/* ============ 卡片：顶部金色细条 ============ */
+.serif-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.serif-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.serif-card--accent-top {
+  border-top: 2px solid var(--color-accent);
+}
+
+.serif-card--featured {
+  background: linear-gradient(180deg, var(--color-accent-soft), var(--color-card) 40%);
+  border-top: 2px solid var(--color-accent);
+}
+
+/* ============ 大号显示数字 ============ */
+.serif-display-number {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: var(--font-size-5xl);
+  line-height: 1;
+  color: var(--color-foreground);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* ============ 引文（装饰用大引号） ============ */
+.serif-quote {
+  position: relative;
+  padding-top: 40px;
+  font-family: var(--font-serif);
+  font-size: var(--font-size-lg);
+  line-height: var(--leading-relaxed);
+  color: var(--color-foreground);
+}
+
+.serif-quote::before {
+  content: "\201C";
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  font-family: var(--font-serif);
+  font-size: 80px;
+  line-height: 1;
+  color: var(--color-accent);
+  opacity: 0.5;
+}
+
+/* ============ 工具类 ============ */
+.text-muted {
+  color: var(--color-muted-foreground);
+}
+
+.text-accent {
+  color: var(--color-accent);
+}
+
+.text-serif {
+  font-family: var(--font-serif);
+}
+
+.text-mono {
+  font-family: var(--font-mono);
+}
+
+.tracking-caps {
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+/* ============ 容器宽度 ============ */
+.container-narrow {
+  max-width: var(--container-narrow);
+  margin-inline: auto;
+  padding-inline: var(--space-6);
+}
+
+.container-base {
+  max-width: var(--container-base);
+  margin-inline: auto;
+  padding-inline: var(--space-6);
+}
+
+.container-wide {
+  max-width: var(--container-wide);
+  margin-inline: auto;
+  padding-inline: var(--space-6);
+}
+
+/* ============ 业务页面通用骨架 ============
+   各业务页直接用 .page-shell 包裹根节点，.page-header 用于页面头部，
+   让所有 CRUD 模块视觉一致。 */
+
+.page-shell {
+  padding: var(--space-2) var(--space-2) var(--space-12);
+  min-height: 100%;
+}
+
+.page-header {
+  margin-bottom: var(--space-8);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-6);
+  align-items: flex-end;
+}
+
+.page-header__text {
+  min-width: 0;
+}
+
+.page-header__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.page-header__eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 1px;
+  background: var(--color-accent);
+}
+
+.page-header__title {
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 3.2vw, 36px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+  margin-bottom: var(--space-2);
+}
+
+.page-header__desc {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  line-height: var(--leading-relaxed);
+  max-width: 60ch;
+}
+
+.page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* 在 .page-header 之下的内容统一加一道细线分隔 */
+.page-header + * {
+  position: relative;
+}
+
+@media (max-width: 720px) {
+  .page-header {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============ 卡片容器 · 业务表格通用 ============ */
+.panel-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.panel-card + .panel-card {
+  margin-top: var(--space-5);
+}
+
+/* 过滤/搜索栏：放在表格之上 */
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-4);
+}
+
+.panel-toolbar__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}

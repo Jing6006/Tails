@@ -1,0 +1,12 @@
+-- 创建公告表
+CREATE TABLE IF NOT EXISTS `notice` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
+  `title` VARCHAR(100) NOT NULL COMMENT '公告标题',
+  `content` TEXT NOT NULL COMMENT '公告内容',
+  `create_user_id` INT COMMENT '创建用户ID',
+  `create_user_name` VARCHAR(50) COMMENT '创建用户名',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `status` TINYINT DEFAULT 1 COMMENT '状态：1-启用，0-禁用'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公告表';
+

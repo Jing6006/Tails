@@ -21,6 +21,16 @@ target/
 .env
 .env.*
 !.env.example
+*.local
+
+# Runtime logs
+*.log
+logs/
+run-*.out.log
+run-*.err.log
+
+# Database dumps that may contain personal data
+sql/*20*.sql
 
 # WeChat DevTools local config
 wechat-miniapp/project.private.config.json

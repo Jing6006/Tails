@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="org.lj.tails.mapper.ForumMapper">
+
+    <select id="listPosts" resultType="org.lj.tails.pojo.ForumPost">
+        select p.*, c.name as category_name,
+               case when #{studentId} is not null and exists (
+                   select 1 from forum_like fl where fl.post_id = p.id and fl.student_id = #{studentId}
+               ) then 1 else 0 end as is_liked
+        from forum_post p
+        left join forum_category c on p.category_id = c.id
+        <where>
+            <if test="categoryId != null">
+                and p.category_id = #{categoryId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                and (p.title like concat('%', #{keyword}, '%') or p.content like concat('%', #{keyword}, '%'))
+            </if>
+            and p.status = 1
+        </where>
+        order by p.is_top desc, p.is_essence desc, p.create_time desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <select id="listPostsByStudentId" resultType="org.lj.tails.pojo.ForumPost">
+        select p.*, c.name as category_name
+        from forum_post p
+        left join forum_category c on p.category_id = c.id
+        where p.student_id = #{studentId} and p.status = 1
+        order by p.is_top desc, p.create_time desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <select id="listCommentsByStudentId" resultType="java.util.HashMap">
+        select c.*, p.title as post_title
+        from forum_comment c
+        left join forum_post p on c.post_id = p.id
+        where c.student_id = #{studentId}
+        order by c.create_time desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <!-- 管理端帖子列表 -->
+    <select id="listPostsForAdmin" resultType="org.lj.tails.pojo.PostListVO">
+        select 
+            p.id,
+            p.title,
+            p.content,
+            p.student_id as authorId,
+            p.student_name as authorName,
+            '学员' as authorRole,
+            p.status,
+            p.category_id as categoryId,
+            c.name as categoryName,
+            p.is_top as isTop,
+            p.is_essence as isEssence,
+            p.view_count as viewCount,
+            p.comment_count as commentCount,
+            p.like_count as likeCount,
+            p.create_time
+        from forum_post p
+        left join forum_category c on p.category_id = c.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (p.title like concat('%', #{keyword}, '%') or p.content like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="categoryId != null">
+                and p.category_id = #{categoryId}
+            </if>
+            <if test="status != null">
+                and p.status = #{status}
+            </if>
+        </where>
+        order by p.is_top desc, p.create_time desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <!-- 统计帖子总数（支持条件查询） -->
+    <select id="countPosts" resultType="java.lang.Long">
+        select count(*) from forum_post
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (title like concat('%', #{keyword}, '%') or content like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="categoryId != null">
+                and category_id = #{categoryId}
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <!-- 管理端评论列表 -->
+    <select id="listCommentsForAdmin" resultType="org.lj.tails.pojo.CommentListVO">
+        select 
+            c.id,
+            c.post_id as postId,
+            c.content,
+            c.student_id as authorId,
+            c.student_name as authorName,
+            '学员' as authorRole,
+            1 as status,
+            c.create_time
+        from forum_comment c
+        where c.post_id = #{postId}
+        order by c.create_time desc
+    </select>
+
+    <!-- 管理端所有评论列表（分页，支持模糊查询） -->
+    <select id="listAllCommentsForAdmin" resultType="org.lj.tails.pojo.CommentListVO">
+        select 
+            c.id,
+            c.post_id as postId,
+            c.content,
+            c.student_id as authorId,
+            c.student_name as authorName,
+            '学员' as authorRole,
+            1 as status,
+            c.create_time
+        from forum_comment c
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and c.content like concat('%', #{keyword}, '%')
+            </if>
+            <if test="postId != null">
+                and c.post_id = #{postId}
+            </if>
+        </where>
+        order by c.create_time desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <!-- 获取帖子详情（带分类名称） -->
+    <select id="getPostDetailById" resultType="org.lj.tails.pojo.ForumPost">
+        select 
+            p.*,
+            c.name as category_name
+        from forum_post p
+        left join forum_category c on p.category_id = c.id
+        where p.id = #{id}
+    </select>
+
+    <!-- 批量删除帖子 -->
+    <delete id="deletePostsByIds">
+        delete from forum_post where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 删除帖子的关联评论 -->
+    <delete id="deleteCommentsByPostIds">
+        delete from forum_comment where post_id in
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">
+            #{postId}
+        </foreach>
+    </delete>
+
+    <!-- 学生权限列表（新版） -->
+    <select id="listStudentsWithPermission" resultType="org.lj.tails.pojo.ForumStudentVO">
+        select 
+            s.id,
+            s.name,
+            s.username,
+            c.name as className,
+            (select count(*) from forum_post fp where fp.student_id = s.id and fp.status = 1) as postCount,
+            (select count(*) from forum_comment fc where fc.student_id = s.id) as commentCount,
+            (select max(fp.create_time) from forum_post fp where fp.student_id = s.id and fp.status = 1) as lastPostTime,
+            case
+                when p.user_id is null then 0
+                when p.can_post = 0 or p.can_comment = 0 then 1
+                else 0
+            end as isBanned,
+            COALESCE(p.can_post, 1) as canPost,
+            COALESCE(p.can_comment, 1) as canComment,
+            1 as canView,
+            p.ban_reason as banReason,
+            p.ban_end_time as banEndTime,
+            COALESCE(p.violation_count, 0) as violationCount,
+            COALESCE(p.auto_banned, 0) as autoBanned,
+            p.last_violation_keyword as lastViolationKeyword,
+            p.last_violation_time as lastViolationTime,
+            case
+                when p.user_id is null then 'normal'
+                when p.can_post = 0 or p.can_comment = 0 then 'banned'
+                else 'normal'
+            end as status
+        from student s
+        left join clazz c on s.clazz_id = c.id
+        left join forum_user_permission p on s.id = p.user_id and p.user_type = 'student'
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (s.name like concat('%', #{keyword}, '%') or s.username like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="status == 'banned'">
+                and (p.can_post = 0 or p.can_comment = 0)
+            </if>
+            <if test="status == 'normal'">
+                and (p.user_id IS NULL OR (p.can_post = 1 or p.can_post is null) and (p.can_comment = 1 or p.can_comment is null))
+            </if>
+        </where>
+        order by s.id desc
+        limit #{start}, #{pageSize}
+    </select>
+
+    <!-- 统计学生总数 -->
+    <select id="countStudents" resultType="java.lang.Long">
+        select count(*)
+        from student s
+        left join forum_user_permission p on s.id = p.user_id and p.user_type = 'student'
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (s.name like concat('%', #{keyword}, '%') or s.username like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="status == 'banned'">
+                and (p.can_post = 0 or p.can_comment = 0)
+            </if>
+            <if test="status == 'normal'">
+                and (p.user_id IS NULL OR (p.can_post = 1 or p.can_post is null) and (p.can_comment = 1 or p.can_comment is null))
+            </if>
+        </where>
+    </select>
+
+</mapper>
